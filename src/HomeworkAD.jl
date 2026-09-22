@@ -5,15 +5,12 @@ module HomeworkAD
 
 import ComputationGraphExplorer as CGE
 import LinearAlgebra
-import NNlib
 
 include("flatten.jl")
 include("reverse_vectorized.jl")
+include("reversi.jl")
 
 export Flatten,
-    Value,
-    VectNode,
-    gradient,
-    gradient!
+    Value, VectNode, gradient, gradient!, PositionalPlayer, load_positional_player
 
 end

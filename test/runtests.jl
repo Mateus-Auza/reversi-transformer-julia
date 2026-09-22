@@ -10,6 +10,7 @@ import Random
 Random.seed!(42)
 
 include("test_elementary.jl")
+include("test_reversi.jl")
 include("models.jl")
 include("forward.jl")
 include("test_utils.jl")

@@ -79,7 +79,7 @@ function Base.reduce(::typeof(hcat), v::Vector{<:Flatten})
     reduce(hcat, collect.(v))
 end
 
-function Base.iterate(A::Flatten, state=(eachindex(A),))
+function Base.iterate(A::Flatten, state = (eachindex(A),))
     y = iterate(state...)
     y === nothing && return nothing
     A[y[1]], (state[1], Base.tail(y)...)
@@ -116,7 +116,7 @@ end
 
 # We have to redefine it since `dest` is not an `AbstractArray`
 function Base.map!(f, dest::Flatten, A)
-    for (i, j) in zip(eachindex(dest),eachindex(A))
+    for (i, j) in zip(eachindex(dest), eachindex(A))
         dest[i] = f(A[j])
     end
     return dest

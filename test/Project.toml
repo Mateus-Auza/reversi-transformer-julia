@@ -1,0 +1,10 @@
+[deps]
+HomeworkAD = "c0e46358-0271-460a-bb2d-0d7773e3ba08"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+Reversi = "8f7655e2-04a7-45c2-9cb3-16b1b80822ae"
+SafeTensors = "eeda0dda-7046-4914-a807-2495fc7abb89"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[sources]
+HomeworkAD = {path = ".."}

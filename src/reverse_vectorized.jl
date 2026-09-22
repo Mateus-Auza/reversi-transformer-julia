@@ -26,7 +26,7 @@ function CGE.seed_metadata!(data::ReverseData, is_output::Bool)
     data.derivative = is_output ? one(data.derivative) : zero(data.derivative)
 end
 
-function gradient!(f, g::Flatten, x::Flatten, ::Type{T}=Value) where {T}
+function gradient!(f, g::Flatten, x::Flatten, ::Type{T} = Value) where {T}
     x_nodes = Flatten(VectNode{T}.(x.components))
     expr = f(x_nodes)
     CGE.backward!(expr)
@@ -36,4 +36,4 @@ function gradient!(f, g::Flatten, x::Flatten, ::Type{T}=Value) where {T}
     return g
 end
 
-gradient(f, x, ::Type{T}=Value) where {T} = gradient!(f, zero(x), x, T)
+gradient(f, x, ::Type{T} = Value) where {T} = gradient!(f, zero(x), x, T)
