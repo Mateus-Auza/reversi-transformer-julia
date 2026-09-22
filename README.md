@@ -23,27 +23,7 @@ Does this match your expectation/complexity analysis ?
 How would the memory and time requirement evolve with the size of the neural network ?
 How could this be reduced ?
 
-### Part 2: Second-order AD
-
-Add support for the `hvp` computing a hessian-vector product in `reverse_vectorized.jl`.
-The output of `VectReverse.hvp` should match the output of `Forward.hvp` where `Forward` is the module
-defined in the solution of LabAD.
-
-Benchmark your implementation and comment on the result, e.g.,
-What is the bottleneck in the computation of the gradient ?
-Does this match your expectation/complexity analysis ?
-How would the memory and time requirement evolve with the size of the neural network ?
-How could this be reduced ?
-
-How can this new feature be used to train a neural network ?
-Experiment training a neural network with and without exploiting `hvp`.
-
-> [!TIP]
-> For this, you are allowed to reuse the example from LabAD but you can also consider other neural network training problems.
-
-Comment on the results.
-
-### Part 3: Transformers
+### Part 2: Transformers
 
 Implement a transformer and train it using `VectReverse`.
 For this, you may need to add support for more operators in your `VectReverse` to be able to differentiate through your transformer.
@@ -70,6 +50,30 @@ Benchmark the gradient computation and the evolution of the loss training in tra
 > This means that you should be able to differentiate on the GPU without the need to change the code of `VectReverse`.
 > Note that even though GPUs support computation with double precision (i.e., `Float64`), they are much faster with single precision
 > (i.e., `Float32`) so it may be appropriate to use `Float32` instead of `Float64`.
+
+### Part 3: Second-order AD
+
+> [!NOTE]
+> Only start this part after you have finished the first two parts.
+> We will grade it more favorably if you complete the first 2 parts fully than have 3 unfinished parts.
+
+Add support for the `hvp` computing a hessian-vector product in `reverse_vectorized.jl`.
+The output of `VectReverse.hvp` should match the output of `Forward.hvp` where `Forward` is the module
+defined in the solution of LabAD.
+
+Benchmark your implementation and comment on the result, e.g.,
+What is the bottleneck in the computation of the gradient ?
+Does this match your expectation/complexity analysis ?
+How would the memory and time requirement evolve with the size of the neural network ?
+How could this be reduced ?
+
+How can this new feature be used to train a neural network ?
+Experiment training a neural network with and without exploiting `hvp`.
+
+> [!TIP]
+> For this, you are allowed to reuse the example from LabAD but you can also consider other neural network training problems.
+
+Comment on the results.
 
 ### Further readings and references
 
