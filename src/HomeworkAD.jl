@@ -14,6 +14,6 @@ export Flatten,
     Value,
     VectNode,
     gradient,
-    gradient!,
+    gradient!
 
 end

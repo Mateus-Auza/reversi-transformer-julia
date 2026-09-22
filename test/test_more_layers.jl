@@ -1,0 +1,65 @@
+# Copyright (c) 2025 Adeline Colson, Benoît Legat, and Sophie Lequeu
+# SPDX-License-Identifier: MIT
+
+using HomeworkAD
+using Test
+
+import LinearAlgebra
+
+if !@isdefined(run_gradient_tests)
+    include("models.jl")
+    include("forward.jl")
+    include("test_utils.jl")
+end
+
+function random_weights(X, y, hidden_sizes::Vector)
+    weights = [rand(size(X, 2), first(hidden_sizes))]
+    for index = 2:length(hidden_sizes)
+        push!(weights, rand(hidden_sizes[index-1], hidden_sizes[index]))
+    end
+    last_layer =
+        y isa AbstractVector ? rand(last(hidden_sizes)) :
+        rand(last(hidden_sizes), size(y, 2))
+    weights = [weights; [last_layer]]
+    return Flatten(weights)
+end
+
+struct NeuralNetwork{F}
+    activation::F
+    apply_softmax::Bool
+end
+
+function (model::NeuralNetwork)(weights::Flatten, X)
+    output = X * first(weights.components)
+    for matrix in weights.components[2:end]
+        output =
+            (model.activation === identity ? output : model.activation.(output)) * matrix
+    end
+    return model.apply_softmax ? softmax(output) : output
+end
+
+function run_more_layers(reference_diff, given_diff; hessian = false, num_repeats = 5)
+    @testset "More layers" begin
+        cases = (
+            (mse, NeuralNetwork(identity, false), false),
+            (mse, NeuralNetwork(tanh, false), false),
+            (mse, NeuralNetwork(relu, false), false),
+            (cross_entropy, NeuralNetwork(tanh, true), true),
+            (cross_entropy, NeuralNetwork(relu, true), true),
+        )
+        for (loss_function, model, classification) in cases, _ = 1:num_repeats
+            layers = hessian ? rand(1:5, 3) : rand(5:10, 5)
+            X, y, weights = generate_data(
+                hessian ? rand(1:5) : rand(5:10),
+                hessian ? rand(1:3) : rand(2:5),
+                layers,
+                classification,
+            )
+            check_case(X, y, weights, loss_function, model, reference_diff, given_diff)
+        end
+    end
+end
+
+@testset "First-order AD with more layers" begin
+    run_more_layers(Forward.gradient, HomeworkAD.gradient)
+end
