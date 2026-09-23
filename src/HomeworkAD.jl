@@ -22,7 +22,7 @@ export Forward,
     VectNode,
     gradient,
     gradient!,
-    PositionalPlayer,
+    Player,
     load_positional_player,
     download_wthor,
     read_wthor_records

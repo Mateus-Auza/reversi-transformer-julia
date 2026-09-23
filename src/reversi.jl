@@ -10,31 +10,31 @@ import SafeTensors
 # Replace it by your own player using a transformer during Part 2 of the project!
 
 """
-    PositionalPlayer(square_weights)
+    Player(square_weights)
 
 A small Reversi model that assigns a learned score to each square and selects
 the legal move with the largest score.
 """
-struct PositionalPlayer{M<:AbstractMatrix} <: Reversi.Player
+struct Player{M<:AbstractMatrix} <: Reversi.Player
     square_weights::M
 
-    function PositionalPlayer(square_weights::M) where {M<:AbstractMatrix}
+    function Player(square_weights::M) where {M<:AbstractMatrix}
         size(square_weights) == (8, 8) ||
             throw(DimensionMismatch("square weights must have size (8, 8)"))
         return new{M}(square_weights)
     end
 end
 
-function Reversi.get_move(player::PositionalPlayer, game::Reversi.ReversiGame)
+function Reversi.get_move(player::Player, game::Reversi.ReversiGame)
     moves = Reversi.valid_moves(game)
     isempty(moves) && return nothing
     return argmax(move -> player.square_weights[move.row, move.col], moves)
 end
 
-"""Load a `PositionalPlayer` from a SafeTensors checkpoint."""
+"""Load a `Player` from a SafeTensors checkpoint."""
 function load_positional_player(path)
     tensors = SafeTensors.deserialize(path)
     haskey(tensors, "square_weights") ||
         throw(ArgumentError("checkpoint does not contain `square_weights`"))
-    return PositionalPlayer(tensors["square_weights"])
+    return Player(tensors["square_weights"])
 end

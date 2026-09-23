@@ -83,6 +83,13 @@ Benchmark the gradient computation and the evolution of the loss training in tra
 > Note that even though GPUs support computation with double precision (i.e., `Float64`), they are much faster with single precision
 > (i.e., `Float32`) so it may be appropriate to use `Float32` instead of `Float64`.
 
+#### Tournament
+
+Unless you forget to give access to your repo to the members of the teaching staff, we will periodically fetch your repository and
+compare your `HomeworkAD.Player` against the other groups in a tournament of Reversi games.
+For each tournament run, top teams will gain bonus points so make sure your AI is working by making sure that the tests of `test/test_reversi.jl` pass.
+Only transformer-based players will be allowed, others will be disqualified from the tournament (including the default positional player).
+
 ### Part 3: Second-order AD
 
 > [!NOTE]

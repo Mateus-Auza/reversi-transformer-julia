@@ -31,6 +31,6 @@ path = joinpath(@__DIR__, "dummy.safetensors")
 SafeTensors.serialize(
     path,
     Dict("square_weights" => weights),
-    Dict("model" => "HomeworkAD.PositionalPlayer"),
+    Dict("model" => "HomeworkAD.Player"),
 )
 println("Wrote $path")
