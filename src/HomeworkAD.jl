@@ -6,11 +6,16 @@ module HomeworkAD
 import ComputationGraphExplorer as CGE
 import LinearAlgebra
 
+# Solution from LabAD, useful to compare with our reverse solution in the tests
+include("forward.jl")
+
 include("flatten.jl")
 include("reverse_vectorized.jl")
+
+# Our AI to be used in the championship
 include("reversi.jl")
 
-export Flatten,
+export Forward, Flatten,
     Value, VectNode, gradient, gradient!, PositionalPlayer, load_positional_player
 
 end

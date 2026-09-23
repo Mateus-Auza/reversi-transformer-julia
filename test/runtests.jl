@@ -23,7 +23,6 @@ include("test_reversi.jl")
 # If it fails, it is easier to try to find a Minimum Reproducible Example (MRE)
 # and add it to `test_elementary.jl` rather than debug the AD on such complicated models
 #include("models.jl")
-#include("forward.jl")
 #include("test_utils.jl")
 #include("test_first_order.jl")
 #include("test_more_layers.jl")

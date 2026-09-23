@@ -4,6 +4,11 @@
 import Reversi
 import SafeTensors
 
+# This player is a placeholder to show you
+# 1) the API to implement to be usable in the tournament
+# 2) how to deserialize weights with SafeTensors.jl
+# Replace it by your own player using a transformer during Part 2 of the project!
+
 """
     PositionalPlayer(square_weights)
 
