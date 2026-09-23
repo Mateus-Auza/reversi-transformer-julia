@@ -1,7 +1,0 @@
-steps:
-  - label: ":julia: Julia tests"
-    key: tests
-    image: julia:1.10-bookworm
-    command:
-      - julia --project=test -e 'using Pkg; Pkg.instantiate()'
-      - julia --project=test test/runtests.jl
