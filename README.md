@@ -48,10 +48,11 @@ How could this be reduced ?
 
 Implement a transformer and train it using your vectorized AD.
 For this, you may need to add support for more operators in your AD to be able to differentiate through your transformer.
-Train your transformer to play Reversi/Othello. You can find datasets of games at https://www.ffothello.org/informatique/la-base-wthor/.
+Train your transformer to play [Reversi/Othello](https://en.wikipedia.org/wiki/Reversi) game.
 
-The package provides the download and format-conversion plumbing, independently
-of the transformer architecture you choose:
+You can find datasets of past pro games [here](https://www.ffothello.org/informatique/la-base-wthor/).
+The HomeworkAD package provides the download these datasets and format them in the format needed by [Reversi.jl](https://github.com/sotashimozono/Reversi.jl),
+independently of the transformer architecture you choose:
 
 ```julia
 using HomeworkAD
@@ -60,9 +61,8 @@ path = download_wthor(2025)
 header, games = read_wthor_records(path)
 ```
 
-Each element of `games` is a pass-aware `Reversi.GameRecord`. Repeated games and
-positions are kept in the dataset; deciding how to process them is part of the
-project.
+Each game is converted to a `Reversi.GameRecord`, with explicit "pass" moves inserted when a player has no legal move.
+Repeated games and positions are kept in the dataset; deciding how to process them is part of the project.
 
 Benchmark the gradient computation and the evolution of the loss training in training and comment on your observations.
 
@@ -78,6 +78,8 @@ Benchmark the gradient computation and the evolution of the loss training in tra
 > [`AMDGPU.ROCArray`'s (for AMD GPUs)](https://github.com/JuliaGPU/AMDGPU.jl).
 > That will transfer the array to your GPU memory, all operations will then be done on the GPU until you convert it back to an `Array`.
 > This means that you should be able to differentiate on the GPU without the need to change the code of `HomeworkAD`.
+> There is a `CUDA` extension in `ext/HomeworkADCUDAExt.jl` that should be useable if your code is generic enough on the array type
+> (e.g., use `AbstractMatrix` and not `Matrix` in the signatures of the methods)
 > Note that even though GPUs support computation with double precision (i.e., `Float64`), they are much faster with single precision
 > (i.e., `Float32`) so it may be appropriate to use `Float32` instead of `Float64`.
 
