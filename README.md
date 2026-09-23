@@ -8,14 +8,14 @@ The expression graph, value propagation, and operator overloads are provided by
 example of attaching AD-specific metadata to its generic `Node`.
 
 Implement the reverse propagation in `reverse_vectorized.jl` so that it passes
-the tests in `test.jl`. In particular, define the metadata stored at each node
+the tests in `test/runtests.jl`. In particular, define the metadata stored at each node
 and its `seed_metadata!` method, then implement the `pullback!` associated with
 every operation needed below. `CGE.backward!` handles the graph
 traversal; do not reimplement it, the expression graph, or its operator
 overloads.
-You should support computing the gradient of the functions tested in `test.jl` with a `Flatten` as input.
+You should support computing the gradient of the functions tested in `runtests.jl` with a `Flatten` as input.
 Your AD implementation does not need to support any case that is not covered by the tests.
-The output `VectReverse.gradient` should match (up to reasonable accuracy, you can't fight floating point rounding errors) the output of `Forward.gradient` where `Forward` is the module defined in the solution of LabAD.
+The output `gradient` should match (up to reasonable accuracy, you can't fight floating point rounding errors) the output of `Forward.gradient` where `Forward` is the module defined in the solution of LabAD.
 
 Benchmark your implementation and comment on the result, e.g.,
 What is the bottleneck in the computation of the gradient ?
@@ -25,9 +25,9 @@ How could this be reduced ?
 
 ### Part 2: Transformers
 
-Implement a transformer and train it using `VectReverse`.
-For this, you may need to add support for more operators in your `VectReverse` to be able to differentiate through your transformer.
-Train your transformer on some dataset of your choice and show us the result!
+Implement a transformer and train it using your vectorized AD.
+For this, you may need to add support for more operators in your AD to be able to differentiate through your transformer.
+Train your transformer to play Reversi/Othello. You can find datasets of games at https://www.ffothello.org/informatique/la-base-wthor/.
 
 Benchmark the gradient computation and the evolution of the loss training in training and comment on your observations.
 
