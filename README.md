@@ -1,4 +1,25 @@
 # LINMA2472 - Algorithms in data science
+
+## Starting the project
+
+To work on the project, follow these steps in the Github website:
+1) the project is to be made by group of at most 2 students, find another student to join your group
+2) one of the two students should [fork this repository](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/fork-a-repo)
+3) then [leave the fork network](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/detaching-a-fork), otherwise you won't be able to turn it to private
+4) then [set the visbility to private](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
+5) then [give invite](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/inviting-collaborators-to-a-personal-repository) the other student of your group as well as [blegat](https://github.com/blegat/), [colsonad](https://github.com/colsonad), [SophieL1](https://github.com/SophieL1/) and [bastmas6](https://github.com/bastmas6)
+
+Now, clone this project using your fork URL. In your clone, add this repository as `upstream` remote
+```
+git remote add upstream git@github.com:blegat/HomeworkAD.jl.git
+```
+As your private git repo is a fork of this upstream git repo, it shares the start of its history with it.
+This means that if we make a fix to the project, you can easily get it with
+```
+$ git fetch upstream main
+$ git merge upstream/main
+```
+
 ## Homework handout: Vectorized AD, Second-order AD and application to Transformers
 
 ### Part 1: Vectorized AD
@@ -29,25 +50,34 @@ Implement a transformer and train it using your vectorized AD.
 For this, you may need to add support for more operators in your AD to be able to differentiate through your transformer.
 Train your transformer to play Reversi/Othello. You can find datasets of games at https://www.ffothello.org/informatique/la-base-wthor/.
 
-Benchmark the gradient computation and the evolution of the loss training in training and comment on your observations.
+The package provides the download and format-conversion plumbing, independently
+of the transformer architecture you choose:
 
-> [!NOTE]
-> We allow your `VectReverse.hvp` to lag behind `VectReverse.gradient` and not support these additional operators.
-> In other words, the `VectReverse.hvp` function should support all operators used by the tests but not necessarily
-> all operators used by your transformer implementation.
+```julia
+using HomeworkAD
+
+path = download_wthor(2025)
+header, games = read_wthor_records(path)
+```
+
+Each element of `games` is a pass-aware `Reversi.GameRecord`. Repeated games and
+positions are kept in the dataset; deciding how to process them is part of the
+project.
+
+Benchmark the gradient computation and the evolution of the loss training in training and comment on your observations.
 
 > [!TIP]
 > [Neural Networks: Zero to Hero](https://karpathy.ai/zero-to-hero.html) shows how to train a transformer from scratch
 > to write like Shakespeare. Feel free to get inspiration from this, e.g., by using the Shakespeare dataset,
 > the transformer sizes they use, etc... Of course, you may not use Pytorch like shown in that course, you need to use
-> your own `VectReverse` AD !
+> your own `HomeworkAD` AD !
 
 > [!TIP]
 > To speed up the computation, you can use the GPU of your computer or of [the CECI cluster](https://github.com/blegat/LINMA2710?tab=readme-ov-file#ceci-cluster).
 > To use accelerate AD on GPU, simply convert the `Array`'s to [`CUDA.CuArray`'s (for NVIDIA GPUs)](https://github.com/JuliaGPU/CUDA.jl/) or
 > [`AMDGPU.ROCArray`'s (for AMD GPUs)](https://github.com/JuliaGPU/AMDGPU.jl).
 > That will transfer the array to your GPU memory, all operations will then be done on the GPU until you convert it back to an `Array`.
-> This means that you should be able to differentiate on the GPU without the need to change the code of `VectReverse`.
+> This means that you should be able to differentiate on the GPU without the need to change the code of `HomeworkAD`.
 > Note that even though GPUs support computation with double precision (i.e., `Float64`), they are much faster with single precision
 > (i.e., `Float32`) so it may be appropriate to use `Float32` instead of `Float64`.
 
@@ -58,7 +88,7 @@ Benchmark the gradient computation and the evolution of the loss training in tra
 > We will grade it more favorably if you complete the first 2 parts fully than have 3 unfinished parts.
 
 Add support for the `hvp` computing a hessian-vector product in `reverse_vectorized.jl`.
-The output of `VectReverse.hvp` should match the output of `Forward.hvp` where `Forward` is the module
+The output of `HomeworkAD.hvp` should match the output of `Forward.hvp` where `Forward` is the module
 defined in the solution of LabAD.
 
 Benchmark your implementation and comment on the result, e.g.,
@@ -72,6 +102,11 @@ Experiment training a neural network with and without exploiting `hvp`.
 
 > [!TIP]
 > For this, you are allowed to reuse the example from LabAD but you can also consider other neural network training problems.
+
+> [!NOTE]
+> We allow your `HomeworkAD.hvp` to lag behind `HomeworkAD.gradient` and not support these additional operators.
+> In other words, the `HomeworkAD.hvp` function should support all operators used by the tests but not necessarily
+> all operators used by your transformer implementation.
 
 Comment on the results.
 

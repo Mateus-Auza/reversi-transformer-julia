@@ -14,8 +14,17 @@ include("reverse_vectorized.jl")
 
 # Our AI to be used in the championship
 include("reversi.jl")
+include("wthor.jl")
 
-export Forward, Flatten,
-    Value, VectNode, gradient, gradient!, PositionalPlayer, load_positional_player
+export Forward,
+    Flatten,
+    Value,
+    VectNode,
+    gradient,
+    gradient!,
+    PositionalPlayer,
+    load_positional_player,
+    download_wthor,
+    read_wthor_records
 
 end

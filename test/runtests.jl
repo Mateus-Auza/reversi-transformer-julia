@@ -29,6 +29,8 @@ include("test_reversi.jl")
 
 # Part 2
 
+include("test_wthor.jl")
+
 # For transformers, write your own tests !
 
 # Part 3
