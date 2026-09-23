@@ -1,14 +1,16 @@
 # Copyright (c) 2025 Adeline Colson, Benoît Legat, and Sophie Lequeu
 # SPDX-License-Identifier: MIT
 
+import Random
+
 mse(y_est, y) = sum((y_est - y) .^ 2) / length(y)
 
-function random_weights(X, ::AbstractVector, num_hidden::Integer)
-    return Flatten(rand(size(X, 2), num_hidden), rand(num_hidden))
+function random_weights(rng::Random.AbstractRNG, X, ::AbstractVector, num_hidden::Integer)
+    return Flatten(rand(rng, size(X, 2), num_hidden), rand(rng, num_hidden))
 end
 
-function random_weights(X, Y::AbstractMatrix, num_hidden::Integer)
-    return Flatten(rand(size(X, 2), num_hidden), rand(num_hidden, size(Y, 2)))
+function random_weights(rng::Random.AbstractRNG, X, Y::AbstractMatrix, num_hidden::Integer)
+    return Flatten(rand(rng, size(X, 2), num_hidden), rand(rng, num_hidden, size(Y, 2)))
 end
 
 function identity_activation(W::Flatten, X)

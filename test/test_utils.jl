@@ -1,6 +1,8 @@
 # Copyright (c) 2025 Adeline Colson, Benoît Legat, and Sophie Lequeu
 # SPDX-License-Identifier: MIT
 
+import Random
+
 function flatten_gradient(g)
     g isa Float64 && return [g]
     hasproperty(g, :components) && return reduce(vcat, vec.(g.components))
@@ -37,22 +39,40 @@ function check_case(
     end
 end
 
-function generate_data(num_data, num_features, num_hidden, classification)
-    X = rand(num_data, num_features)
-    y = rand(num_data)
+function generate_data(
+    rng::Random.AbstractRNG,
+    num_data,
+    num_features,
+    num_hidden,
+    classification,
+)
+    X = rand(rng, num_data, num_features)
+    y = rand(rng, num_data)
     classification && (y = one_hot_encode(y))
-    weights = random_weights(X, y, num_hidden)
+    weights = random_weights(rng, X, y, num_hidden)
     X .= 2 .* X .- 1
     weights.components .= [2 .* component .- 1 for component in weights.components]
     classification || (y .= 2 .* y .- 1)
     return X, y, weights
 end
 
-function generate_random(classification, hessian)
+function generate_random(rng::Random.AbstractRNG, classification, hessian)
     if hessian
-        return generate_data(rand(2:10), rand(2:4), rand(2:10), classification)
+        return generate_data(
+            rng,
+            rand(rng, 2:10),
+            rand(rng, 2:4),
+            rand(rng, 2:10),
+            classification,
+        )
     end
-    return generate_data(rand(5:30), rand(2:20), rand(5:30), classification)
+    return generate_data(
+        rng,
+        rand(rng, 5:30),
+        rand(rng, 2:20),
+        rand(rng, 5:30),
+        classification,
+    )
 end
 
 function run_gradient_tests(
@@ -66,11 +86,12 @@ function run_gradient_tests(
     rtol = 1e-8,
     hessian = false,
     zero_test = true,
+    rng::Random.AbstractRNG = Random.Xoshiro(42),
 )
     @testset "$name: random signs and scalar edge case" begin
         for _ = 1:num_repeats
             for signs in (:positive, :mixed, :negative, :negative_input, :negative_weights)
-                X, y, weights = generate_random(classification, hessian)
+                X, y, weights = generate_random(rng, classification, hessian)
                 if signs === :positive
                     X .= abs.(X)
                     y .= abs.(y)
@@ -97,7 +118,7 @@ function run_gradient_tests(
                     rtol,
                 )
             end
-            X, y, weights = generate_data(1, 1, 1, classification)
+            X, y, weights = generate_data(rng, 1, 1, 1, classification)
             check_case(
                 X,
                 y,
@@ -113,7 +134,7 @@ function run_gradient_tests(
 
     @testset "$name: identical labels" begin
         for _ = 1:num_repeats
-            X, y, weights = generate_random(classification, hessian)
+            X, y, weights = generate_random(rng, classification, hessian)
             y .= 1
             check_case(
                 X,
@@ -130,7 +151,7 @@ function run_gradient_tests(
 
     @testset "$name: numerical scales" begin
         for scale in (classification ? (1e-5,) : (1e-5, 1e3))
-            X, y, weights = generate_random(classification, hessian)
+            X, y, weights = generate_random(rng, classification, hessian)
             check_case(
                 scale .* X,
                 scale .* y,
@@ -143,7 +164,7 @@ function run_gradient_tests(
             )
         end
         if !classification
-            X, y, weights = generate_random(classification, hessian)
+            X, y, weights = generate_random(rng, classification, hessian)
             check_case(
                 1e10 .* X,
                 1e-10 .* y,
@@ -161,9 +182,9 @@ function run_gradient_tests(
         @testset "$name: large matrices" begin
             for _ = 1:num_repeats
                 dims =
-                    classification ? (rand(10:30), rand(5:10), rand(10:30)) :
-                    (rand(30:50), rand(5:20), rand(30:50))
-                X, y, weights = generate_data(dims..., classification)
+                    classification ? (rand(rng, 10:30), rand(rng, 5:10), rand(rng, 10:30)) :
+                    (rand(rng, 30:50), rand(rng, 5:20), rand(rng, 30:50))
+                X, y, weights = generate_data(rng, dims..., classification)
                 check_case(
                     X,
                     y,
@@ -180,8 +201,8 @@ function run_gradient_tests(
 
     @testset "$name: sparse and zero inputs" begin
         for _ = 1:num_repeats
-            X, y, weights = generate_random(classification, hessian)
-            mask = rand(length(weights)) .> 0.7
+            X, y, weights = generate_random(rng, classification, hessian)
+            mask = rand(rng, length(weights)) .> 0.7
             offset = 0
             for component in weights.components
                 indices = (offset+1):(offset+length(component))
@@ -202,7 +223,7 @@ function run_gradient_tests(
             )
 
             for zero_part in (:weights, :input, :labels, :input_and_labels)
-                X, y, weights = generate_random(classification, hessian)
+                X, y, weights = generate_random(rng, classification, hessian)
                 zero_part === :weights &&
                     foreach(component -> fill!(component, 0), weights.components)
                 zero_part in (:input, :input_and_labels) && fill!(X, 0)

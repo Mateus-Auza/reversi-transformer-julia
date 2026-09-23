@@ -5,6 +5,7 @@ using HomeworkAD
 using Test
 
 import LinearAlgebra
+import Random
 
 if !@isdefined(run_gradient_tests)
     include("models.jl")
@@ -12,14 +13,14 @@ if !@isdefined(run_gradient_tests)
     include("test_utils.jl")
 end
 
-function random_weights(X, y, hidden_sizes::Vector)
-    weights = [rand(size(X, 2), first(hidden_sizes))]
+function random_weights(rng::Random.AbstractRNG, X, y, hidden_sizes::Vector)
+    weights = [rand(rng, size(X, 2), first(hidden_sizes))]
     for index = 2:length(hidden_sizes)
-        push!(weights, rand(hidden_sizes[index-1], hidden_sizes[index]))
+        push!(weights, rand(rng, hidden_sizes[index-1], hidden_sizes[index]))
     end
     last_layer =
-        y isa AbstractVector ? rand(last(hidden_sizes)) :
-        rand(last(hidden_sizes), size(y, 2))
+        y isa AbstractVector ? rand(rng, last(hidden_sizes)) :
+        rand(rng, last(hidden_sizes), size(y, 2))
     weights = [weights; [last_layer]]
     return Flatten(weights)
 end
@@ -38,7 +39,13 @@ function (model::NeuralNetwork)(weights::Flatten, X)
     return model.apply_softmax ? softmax(output) : output
 end
 
-function run_more_layers(reference_diff, given_diff; hessian = false, num_repeats = 5)
+function run_more_layers(
+    reference_diff,
+    given_diff;
+    hessian = false,
+    num_repeats = 5,
+    rng::Random.AbstractRNG = Random.Xoshiro(42),
+)
     @testset "More layers" begin
         cases = (
             (mse, NeuralNetwork(identity, false), false),
@@ -48,10 +55,11 @@ function run_more_layers(reference_diff, given_diff; hessian = false, num_repeat
             (cross_entropy, NeuralNetwork(relu, true), true),
         )
         for (loss_function, model, classification) in cases, _ = 1:num_repeats
-            layers = hessian ? rand(1:5, 3) : rand(5:10, 5)
+            layers = hessian ? rand(rng, 1:5, 3) : rand(rng, 5:10, 5)
             X, y, weights = generate_data(
-                hessian ? rand(1:5) : rand(5:10),
-                hessian ? rand(1:3) : rand(2:5),
+                rng,
+                hessian ? rand(rng, 1:5) : rand(rng, 5:10),
+                hessian ? rand(rng, 1:3) : rand(rng, 2:5),
                 layers,
                 classification,
             )
