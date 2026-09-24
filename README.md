@@ -3,11 +3,11 @@
 ## Starting the project
 
 To work on the project, follow these steps in the Github website:
-1) the project is to be made by group of at most 2 students, find another student to join your group
+1) the project is to be made by groups of at most 2 students, find another student to join your group
 2) one of the two students should [fork this repository](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/fork-a-repo)
 3) then [leave the fork network](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/detaching-a-fork), otherwise you won't be able to turn it to private
-4) then [set the visbility to private](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
-5) then [give invite](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/inviting-collaborators-to-a-personal-repository) the other student of your group as well as [blegat](https://github.com/blegat/), [colsonad](https://github.com/colsonad), [SophieL1](https://github.com/SophieL1/) and [bastmas6](https://github.com/bastmas6)
+4) then [set the visibility to private](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
+5) then [invite](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/inviting-collaborators-to-a-personal-repository) the other student of your group as well as [blegat](https://github.com/blegat/), [colsonad](https://github.com/colsonad), [SophieL1](https://github.com/SophieL1/) and [bastmas6](https://github.com/bastmas6)
 
 Now, clone this project using your fork URL. In your clone, add this repository as `upstream` remote
 ```
@@ -39,9 +39,9 @@ Your AD implementation does not need to support any case that is not covered by 
 The output `gradient` should match (up to reasonable accuracy, you can't fight floating point rounding errors) the output of `Forward.gradient` where `Forward` is the module defined in the solution of LabAD.
 
 Benchmark your implementation and comment on the result, e.g.,
-What is the bottleneck in the computation of the gradient ?
-Does this match your expectation/complexity analysis ?
-How would the memory and time requirement evolve with the size of the neural network ?
+What is the bottleneck in the computation of the gradient?
+Does this match your expectation/complexity analysis?
+How would the memory and time requirement evolve with the size of the neural network?
 How could this be reduced ?
 
 ### Part 2: Transformers
@@ -51,7 +51,7 @@ For this, you may need to add support for more operators in your AD to be able t
 Train your transformer to play [Reversi/Othello](https://en.wikipedia.org/wiki/Reversi) game.
 
 You can find datasets of past pro games [here](https://www.ffothello.org/informatique/la-base-wthor/).
-The HomeworkAD package provides the download these datasets and format them in the format needed by [Reversi.jl](https://github.com/sotashimozono/Reversi.jl),
+The HomeworkAD package provides a way to download these datasets and format them in the format needed by [Reversi.jl](https://github.com/sotashimozono/Reversi.jl),
 independently of the transformer architecture you choose:
 
 ```julia
@@ -64,21 +64,21 @@ header, games = read_wthor_records(path)
 Each game is converted to a `Reversi.GameRecord`, with explicit "pass" moves inserted when a player has no legal move.
 Repeated games and positions are kept in the dataset; deciding how to process them is part of the project.
 
-Benchmark the gradient computation and the evolution of the loss training in training and comment on your observations.
+Benchmark the gradient computation and the evolution of the loss during training and comment on your observations.
 
 > [!TIP]
 > [Neural Networks: Zero to Hero](https://karpathy.ai/zero-to-hero.html) shows how to train a transformer from scratch
 > to write like Shakespeare. Feel free to get inspiration from this, e.g., by using the Shakespeare dataset,
 > the transformer sizes they use, etc... Of course, you may not use Pytorch like shown in that course, you need to use
-> your own `HomeworkAD` AD !
+> your own `HomeworkAD` AD!
 
 > [!TIP]
 > To speed up the computation, you can use the GPU of your computer or of [the CECI cluster](https://github.com/blegat/LINMA2710?tab=readme-ov-file#ceci-cluster).
-> To use accelerate AD on GPU, simply convert the `Array`'s to [`CUDA.CuArray`'s (for NVIDIA GPUs)](https://github.com/JuliaGPU/CUDA.jl/) or
+> To accelerate AD on GPU, simply convert the `Array`'s to [`CUDA.CuArray`'s (for NVIDIA GPUs)](https://github.com/JuliaGPU/CUDA.jl/) or
 > [`AMDGPU.ROCArray`'s (for AMD GPUs)](https://github.com/JuliaGPU/AMDGPU.jl).
 > That will transfer the array to your GPU memory, all operations will then be done on the GPU until you convert it back to an `Array`.
 > This means that you should be able to differentiate on the GPU without the need to change the code of `HomeworkAD`.
-> There is a `CUDA` extension in `ext/HomeworkADCUDAExt.jl` that should be useable if your code is generic enough on the array type
+> There is a `CUDA` extension in `ext/HomeworkADCUDAExt.jl` that should be usable if your code is generic enough on the array type
 > (e.g., use `AbstractMatrix` and not `Matrix` in the signatures of the methods)
 > Note that even though GPUs support computation with double precision (i.e., `Float64`), they are much faster with single precision
 > (i.e., `Float32`) so it may be appropriate to use `Float32` instead of `Float64`.
@@ -101,12 +101,12 @@ The output of `HomeworkAD.hvp` should match the output of `Forward.hvp` where `F
 defined in the solution of LabAD.
 
 Benchmark your implementation and comment on the result, e.g.,
-What is the bottleneck in the computation of the gradient ?
-Does this match your expectation/complexity analysis ?
-How would the memory and time requirement evolve with the size of the neural network ?
-How could this be reduced ?
+What is the bottleneck in the computation of the gradient?
+Does this match your expectation/complexity analysis?
+How would the memory and time requirement evolve with the size of the neural network?
+How could this be reduced?
 
-How can this new feature be used to train a neural network ?
+How can this new feature be used to train a neural network?
 Experiment training a neural network with and without exploiting `hvp`.
 
 > [!TIP]
@@ -122,7 +122,7 @@ Comment on the results.
 ### Further readings and references
 
 > [!TIP]
-> Any question ? Ask us on the Moodle forum!
+> Any question? Ask us on the Moodle forum!
 
 * *Evaluating Derivatives*, A. Griewank and A. Walther
 * *The Elements of Differentiable Programming*, M. Blondel, V. Roulet
