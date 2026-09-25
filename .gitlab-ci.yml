@@ -1,0 +1,11 @@
+test:
+  image: julia:1.13
+  tags: [linma2472]
+  timeout: 10m
+  variables:
+    JULIA_NUM_THREADS: "2"
+    OPENBLAS_NUM_THREADS: "1"
+  script:
+    - julia --version
+    - julia --project=test -e 'import Pkg; Pkg.instantiate()'
+    - julia --project=test test/runtests.jl
