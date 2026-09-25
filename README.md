@@ -86,6 +86,9 @@ compare your `HomeworkAD.Player` against the other groups in a tournament of Rev
 For each tournament run, top teams will gain bonus points so make sure your AI is working by making sure that the tests of `test/test_reversi.jl` pass.
 Only transformer-based players will be allowed, others will be disqualified from the tournament (including the default positional player).
 
+> [!TIP]
+> Modify the name of your group appearing in the trounament by modifying `group.toml`.
+
 ### Part 3: Second-order AD
 
 > [!NOTE]
