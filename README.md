@@ -2,12 +2,8 @@
 
 ## Starting the project
 
-To work on the project, follow these steps in the Github website:
-1) the project is to be made by groups of at most 2 students, find another student to join your group
-2) one of the two students should [fork this repository](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/fork-a-repo)
-3) then [leave the fork network](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/detaching-a-fork), otherwise you won't be able to turn it to private
-4) then [set the visibility to private](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
-5) then [invite](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/inviting-collaborators-to-a-personal-repository) the other student of your group as well as [blegat](https://github.com/blegat/), [colsonad](https://github.com/colsonad), [SophieL1](https://github.com/SophieL1/) and [bastmas6](https://github.com/bastmas6)
+To work on the project, find a teammate and create a group in the Moodle activity.
+We will create your fork on Tuesday.
 
 Now, clone this project using your fork URL. In your clone, add this repository as `upstream` remote
 ```
