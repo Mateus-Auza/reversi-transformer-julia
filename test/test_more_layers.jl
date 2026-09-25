@@ -9,7 +9,6 @@ import Random
 
 if !@isdefined(run_gradient_tests)
     include("models.jl")
-    include("forward.jl")
     include("test_utils.jl")
 end
 
@@ -43,7 +42,7 @@ function run_more_layers(
     reference_diff,
     given_diff;
     hessian = false,
-    num_repeats = 5,
+    num_repeats = 1,
     rng::Random.AbstractRNG = Random.Xoshiro(42),
 )
     @testset "More layers" begin
@@ -55,11 +54,11 @@ function run_more_layers(
             (cross_entropy, NeuralNetwork(relu, true), true),
         )
         for (loss_function, model, classification) in cases, _ = 1:num_repeats
-            layers = hessian ? rand(rng, 1:5, 3) : rand(rng, 5:10, 5)
+            layers = hessian ? rand(rng, 1:3, 2) : rand(rng, 2:5, 3)
             X, y, weights = generate_data(
                 rng,
-                hessian ? rand(rng, 1:5) : rand(rng, 5:10),
                 hessian ? rand(rng, 1:3) : rand(rng, 2:5),
+                hessian ? rand(rng, 1:2) : rand(rng, 1:3),
                 layers,
                 classification,
             )

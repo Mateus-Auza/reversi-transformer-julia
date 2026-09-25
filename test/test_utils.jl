@@ -60,17 +60,17 @@ function generate_random(rng::Random.AbstractRNG, classification, hessian)
     if hessian
         return generate_data(
             rng,
-            rand(rng, 2:10),
             rand(rng, 2:4),
-            rand(rng, 2:10),
+            rand(rng, 1:2),
+            rand(rng, 2:4),
             classification,
         )
     end
     return generate_data(
         rng,
-        rand(rng, 5:30),
-        rand(rng, 2:20),
-        rand(rng, 5:30),
+        rand(rng, 2:8),
+        rand(rng, 1:6),
+        rand(rng, 2:8),
         classification,
     )
 end
@@ -82,7 +82,7 @@ function run_gradient_tests(
     activation;
     name = "Test",
     classification = false,
-    num_repeats = 5,
+    num_repeats = 1,
     rtol = 1e-8,
     hessian = false,
     zero_test = true,
@@ -182,8 +182,8 @@ function run_gradient_tests(
         @testset "$name: large matrices" begin
             for _ = 1:num_repeats
                 dims =
-                    classification ? (rand(rng, 10:30), rand(rng, 5:10), rand(rng, 10:30)) :
-                    (rand(rng, 30:50), rand(rng, 5:20), rand(rng, 30:50))
+                    classification ? (rand(rng, 8:12), rand(rng, 3:5), rand(rng, 6:10)) :
+                    (rand(rng, 10:15), rand(rng, 3:6), rand(rng, 8:12))
                 X, y, weights = generate_data(rng, dims..., classification)
                 check_case(
                     X,

@@ -8,7 +8,6 @@ import LinearAlgebra
 
 if !@isdefined(run_gradient_tests)
     include("models.jl")
-    include("forward.jl")
     include("test_utils.jl")
 end
 if !@isdefined(run_more_layers)
