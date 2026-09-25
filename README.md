@@ -3,9 +3,9 @@
 ## Starting the project
 
 To work on the project, find a teammate and create a group in the Moodle activity.
-We will create your fork on Tuesday.
+We will then create your fork on Tuesday 29th of September.
 
-Now, clone this project using your fork URL. In your clone, add this repository as `upstream` remote
+After that, clone this project using your fork URL. In your clone, add this repository as `upstream` remote
 ```
 git remote add upstream git@github.com:blegat/HomeworkAD.jl.git
 ```
