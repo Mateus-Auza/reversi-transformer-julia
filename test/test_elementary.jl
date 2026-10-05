@@ -12,6 +12,8 @@ function elementary_gradient(f, components...)
 end
 
 @testset "Elementary first-order reverse AD" begin
+
+    # Test 1: Broadcasted Addition
     @testset "Broadcasted addition" begin
         x = [1.0, 2.0, 3.0]
         y = [4.0, 5.0, 6.0]
@@ -20,12 +22,14 @@ end
         @test dy ≈ ones(3)
     end
 
+    # Test 2: Repeated Argument
     @testset "Repeated argument" begin
         x = [1.0, -2.0, 3.0]
         (dx,) = elementary_gradient(x -> sum(x .* x), x)
         @test dx ≈ 2 .* x
     end
 
+    # Test 3: Broadcasted Substraction
     @testset "Broadcasted subtraction" begin
         x = [1.0, 2.0, 3.0]
         y = [4.0, 5.0, 6.0]
@@ -34,18 +38,21 @@ end
         @test dy ≈ -ones(3)
     end
 
+    # Test 4: Elemetwise Power
     @testset "Elementwise power" begin
         x = [1.0, -2.0, 3.0]
         (dx,) = elementary_gradient(x -> sum(x .^ 3), x)
         @test dx ≈ 3 .* x .^ 2
     end
 
+    # Test 5: Division by scalar
     @testset "Division by a scalar" begin
         x = [1.0, -2.0, 3.0]
         (dx,) = elementary_gradient(x -> sum(x) / 2, x)
         @test dx ≈ fill(0.5, 3)
     end
 
+    # Test 6: Elementwise nonlinear functions
     @testset "Elementwise nonlinear functions" begin
         x = [0.5, 1.0, 2.0]
 
@@ -58,7 +65,7 @@ end
         (dx,) = elementary_gradient(x -> sum(tanh.(x)), x)
         @test dx ≈ 1 .- tanh.(x) .^ 2
     end
-
+    # Test 7: Matrix multiplication
     @testset "Matrix multiplication" begin
         A = [1.0 2.0; 3.0 4.0]
         B = [5.0 6.0 7.0; 8.0 9.0 10.0]
