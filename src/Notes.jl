@@ -1,5 +1,6 @@
+# =====================================
 # Initialization notes
-#--------------------------------------
+# =====================================
 
 # 1. Use Julia REPL (run a Julia line)
 
@@ -7,10 +8,29 @@
 
 # 3. run >> activate Homework-group-19\\
 
+# Git usage (Powershell):
+
+# 1. cd homeworkad-group-19 
+# 2. ls -Force
+# 3. git status
+# 4. git add. > git commit -m > git push
 
 #---------------------------------------------
-# Important things from the CGE Explorer file
+# How to initialize CGE - if it does not work
 #---------------------------------------------
+
+# 1. using Pkg
+# 2. Pkg.instantiate()
+# 3. using ComputationGraphExplorer
+
+# -----------------------------
+# If Main conflicts in an existing global -> restart Julia REPL
+# -----------------------------
+
+
+# =================================================
+# Important things from the CGE Explorer file
+# =================================================
 
 # 1. A node has 4 pieces of information
 

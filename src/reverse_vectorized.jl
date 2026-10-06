@@ -43,46 +43,46 @@ end
 
 # Ordinary Operations -> Scalar AD
 
-# Opeartions
-function CGE.pullback!(::typeof(+), f::Node, args::Node...)
+# Operations - copied from the scalar AD Practical Session and added VectNode intead of Node
+function CGE.pullback!(::typeof(+), f::VectNode, args::VectNode...)
     for arg in args
         arg.metadata.derivative += f.metadata.derivative
     end
 end
 
-function CGE.pullback!(::typeof(-), f::Node, x::Node, y::Node)
+function CGE.pullback!(::typeof(-), f::VectNode, x::VectNode, y::VectNode)
     x.metadata.derivative += f.metadata.derivative
     y.metadata.derivative -= f.metadata.derivative
 end
 
-function CGE.pullback!(::typeof(-), f::Node, x::Node)
+function CGE.pullback!(::typeof(-), f::VectNode, x::VectNode)
     x.metadata.derivative -= f.metadata.derivative
 end
 
-function CGE.pullback!(::typeof(*), f::Node, x::Node, y::Node)
+function CGE.pullback!(::typeof(*), f::VectNode, x::VectNode, y::VectNode)
     x.metadata.derivative += f.metadata.derivative * y.value
     y.metadata.derivative += f.metadata.derivative * x.value
 end
 
-function CGE.pullback!(::typeof(^), f::Node, x::Node, y::Node)
+function CGE.pullback!(::typeof(^), f::VectNode, x::VectNode, y::VectNode)
     x.metadata.derivative+= f.metadata.derivative*y.value*x.value^(y.value-1)
 end
 
-function CGE.pullback!(::typeof(/), f::Node, x::Node, y::Node)
+function CGE.pullback!(::typeof(/), f::VectNode, x::VectNode, y::VectNode)
     x.metadata.derivative += f.metadata.derivative*(1/y.value)
     y.metadata.derivative -= f.metadata.derivative*(x.value/(y.value^2))
 end
 
 # Functions
-function CGE.pullback!(::typeof(tanh), f::Node, x::Node)
+function CGE.pullback!(::typeof(tanh), f::VectNode, x::VectNode)
     x.metadata.derivative += f.metadata.derivative* (1-tanh(x.value)^2)
 end
 
-function CGE.pullback!(::typeof(log), f::Node, x::Node)
+function CGE.pullback!(::typeof(log), f::VectNode, x::VectNode)
     x.metadata.derivative += f.metadata.derivative*(1/x.value)
 end
 
-function CGE.pullback!(::typeof(exp), f::Node, x::Node)
+function CGE.pullback!(::typeof(exp), f::VectNode, x::VectNode)
     x.metadata.derivative += f.metadata.derivative*(exp(x.value))
 end
 
