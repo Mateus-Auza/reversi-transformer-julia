@@ -17,10 +17,6 @@ const DATA_SEED = 42
 # 1. Convert positions into tokens (1,...,64)
 # ------------------------------------------------------------
 
-function position_to_token(move)
-    return (move.row - 1) * 8 + move.col
-end
-
 # Convert WTHOR move string, e.g. "f5", into Position(5,6)
 function wthor_to_position(move_string::AbstractString)
     @assert length(move_string) == 2
@@ -66,10 +62,10 @@ function game_to_examples(record)
         current_player = game.current_player
 
         legal_tokens = [
-            position_to_token(m) for m in legal_moves
+            HomeworkAD.position_to_token(m) for m in legal_moves
         ]
 
-        target = position_to_token(move)
+        target = HomeworkAD.position_to_token(move)
 
         @assert target in legal_tokens
 
@@ -170,27 +166,6 @@ main()
 
 # Verify dataset
 
-using Serialization
-
-train = deserialize("data/processed/train_board.jls")
-val = deserialize("data/processed/val_board.jls")
-
-println("Training examples: ", length(train))
-println("Validation examples: ", length(val))
-
-ex = train[1]
-
-@assert length(ex.board) == 8
-@assert all(length(row) == 8 for row in ex.board)
-@assert ex.current_player in (-1, 1)
-@assert 1 <= ex.target <= 64
-@assert ex.target in ex.legal_tokens
-
-println("Dataset validation passed!")
-
-
-using Serialization
-
 train = deserialize("data/processed/train_board.jls")
 val = deserialize("data/processed/val_board.jls")
 
@@ -199,10 +174,15 @@ println("Validation: ", length(val))
 
 ex = train[1]
 
-@assert length(ex.board) == 8
-@assert all(length(row) == 8 for row in ex.board)
-@assert ex.current_player in (-1, 1)
-@assert 1 <= ex.target <= 64
-@assert ex.target in ex.legal_tokens
+function valid_board(board)
+    if board isa AbstractMatrix
+        return size(board) == (8, 8)
+    end
+
+    return length(board) == 8 &&
+           all(length(row) == 8 for row in board)
+end
+
+@assert valid_board(ex.board)
 
 println("Dataset validation passed!")

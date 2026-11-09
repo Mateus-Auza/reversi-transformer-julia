@@ -3,6 +3,15 @@
 # Transformer architecture:
 # Decoder-only Transformer that predicts the next move from previous moves - as seen in the course
 # See your branches "git branch -r"
+"""
+-> origin is the name of your remote GitLab repository.
+
+  origin/Branch_Jovan
+  origin/Branch_Mateus
+  origin/Branch_Mateus_2.0
+  origin/HEAD -> origin/main    # symbolic reference indicating the default branch of that remote, currently origin/main.
+  origin/main                   # is your local reference to the main branch on GitLab, updated when you fetch.
+"""
 
 """
 1. Token embedding + positional embedding
@@ -16,6 +25,10 @@
 4. Select highest-scoring legal move
 
 """
+
+#using Pkg
+#Pkg.activate(".")
+#using HomeworkAD
 
 """
 Order:

@@ -20,8 +20,7 @@ function main()
         0.1 .* randn(rng, d_ff, d),
         0.1 .* randn(rng, d, 1)
     )
-
-    game = Reversi.ReversiGame()
+    
 
     game = Reversi.ReversiGame()
 

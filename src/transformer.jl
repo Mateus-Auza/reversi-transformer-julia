@@ -47,11 +47,6 @@ _node_value(x) = x
 
 # Convert a board position into a token in 1:64.
 
-function position_to_token(move)
-    return (move.row - 1) * 8 + move.col
-end
-
-
 # ============================================================
 # 2. BIDIRECTIONAL SELF-ATTENTION
 # ============================================================
@@ -171,7 +166,12 @@ function board_features(board, current_player)
     X = zeros(Float64, 64, 4)
 
     # Check board dimensions
-    @assert length(board) == 8
+    if board isa AbstractMatrix
+        @assert size(board) == (8, 8)
+    else
+        @assert length(board) == 8
+        @assert all(length(row) == 8 for row in board)
+    end
 
     # Convert current player into a numeric value.
     player_value = Float64(current_player)

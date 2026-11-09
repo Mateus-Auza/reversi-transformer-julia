@@ -465,3 +465,13 @@ end
 
 main()
 
+
+best = deserialize(
+    "checkpoints/board_transformer_full_best.jls"
+)
+
+println("Best epoch: ", best.epoch)
+println("Validation loss: ", best.val_loss)
+println("Validation accuracy: ", 100 * best.val_accuracy, "%")
+println("Number of weight matrices: ", length(best.weights.components))
+
