@@ -2,6 +2,8 @@
 
 # Transformer architecture:
 # Decoder-only Transformer that predicts the next move from previous moves - as seen in the course
+# See your branches "git branch -r"
+
 """
 1. Token embedding + positional embedding
 2. 2 layers of transformer blocks, each consisting of:
