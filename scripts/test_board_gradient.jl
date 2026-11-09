@@ -23,10 +23,20 @@ function main()
 
     game = Reversi.ReversiGame()
 
+    game = Reversi.ReversiGame()
+
+    legal_moves = Reversi.valid_moves(game)
+
+    legal_tokens = [
+    (move.row - 1) * 8 + move.col
+    for move in legal_moves
+    ]
+
     example = (
-        board = Reversi.board_to_matrix(game),
-        current_player = game.current_player,
-        target = 20
+    board = Reversi.board_to_matrix(game),
+    current_player = game.current_player,
+    target = first(legal_tokens),
+    legal_tokens = legal_tokens
     )
 
     loss_fn(w) = HomeworkAD.board_state_loss(w, example)

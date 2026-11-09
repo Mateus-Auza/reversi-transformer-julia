@@ -25,7 +25,7 @@ function main()
     d_ff = 32
 
     learning_rate = 0.001
-    epochs = 200
+    epochs = 400
     batch_size = 8
 
     # --------------------------------------------------------
@@ -99,6 +99,7 @@ function main()
         )
     end
 
+    
     function accuracy(w, examples)
 
         correct = 0
@@ -106,18 +107,27 @@ function main()
         for ex in examples
 
             logits = HomeworkAD.board_transformer(
-                ex.board,
-                ex.current_player,
-                w
+            ex.board,
+            ex.current_player,
+            w
             )
 
-            prediction = argmax(vec(logits))
+            scores = vec(logits)
+
+            # Only consider legal moves
+            legal_tokens = ex.legal_tokens
+
+            # Find highest-scoring legal move
+            best_index = argmax(scores[legal_tokens])
+
+            prediction = legal_tokens[best_index]
 
             correct += (prediction == ex.target)
         end
 
         return correct / length(examples)
     end
+
 
     # --------------------------------------------------------
     # 6. Initial evaluation

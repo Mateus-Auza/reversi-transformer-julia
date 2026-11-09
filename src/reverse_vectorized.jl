@@ -438,6 +438,23 @@ function softmax_rows(x)
 end
 
 
+function CGE.pullback!(
+    ::typeof(maximum),
+    z::VectNode{T},
+    x::VectNode{T}
+) where {T}
+
+    mask = x.value .== z.value
+    count_max = sum(mask)
+
+    x.metadata.derivative .+=
+        mask .* (z.metadata.derivative ./ count_max)
+
+    return z
+end
+
+
+
 # ============================================================
 # Row-wise softmax: graph operation
 # ============================================================
