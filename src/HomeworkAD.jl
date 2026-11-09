@@ -1,6 +1,6 @@
 # Copyright (c) 2025 Adeline Colson, Benoît Legat, and Sophie Lequeu
 # SPDX-License-Identifier: MIT
-
+# HomeworkAD.jl
 module HomeworkAD
 
 import ComputationGraphExplorer as CGE
@@ -11,6 +11,7 @@ include("forward.jl")
 
 include("flatten.jl")
 include("reverse_vectorized.jl")
+include("transformer.jl")
 
 # Our AI to be used in the championship
 include("reversi.jl")

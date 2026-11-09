@@ -1,5 +1,7 @@
 # Copyright (c) 2025 Adeline Colson, Benoît Legat, and Sophie Lequeu
 # SPDX-License-Identifier: MIT
+# Reversi.jl
+
 
 import Reversi
 import SafeTensors
@@ -37,4 +39,33 @@ function load_positional_player(path)
     haskey(tensors, "square_weights") ||
         throw(ArgumentError("checkpoint does not contain `square_weights`"))
     return Player(tensors["square_weights"])
+end
+
+
+"""
+Convert a Reversi board position to a token ID.
+"""
+function position_to_token(move)
+    return (move.row - 1) * 8 + move.col
+end
+
+"""
+Select the highest-scoring legal move using the Transformer.
+"""
+function transformer_select_move(weights, tokens, moves)
+
+    isempty(moves) && return nothing
+
+    logits = reversi_transformer(tokens, weights)
+
+    scores = vec(logits[end, :])
+
+    legal_tokens = [
+        position_to_token(move)
+        for move in moves
+    ]
+
+    best_index = argmax(scores[legal_tokens])
+
+    return moves[best_index]
 end

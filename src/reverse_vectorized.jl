@@ -1,5 +1,6 @@
 # Copyright (c) 2025 Adeline Colson, Benoît Legat, and Sophie Lequeu
 # SPDX-License-Identifier: MIT
+# Reverse_vectorized.jl
 
 # Values a Node can Take
 const Value = Union{
@@ -406,6 +407,74 @@ function CGE.pullback!(
     return z
 end
 
+# Exercice 2
+
+# ============================================================
+# Adjoint (matrix transpose) — reverse-mode pullback
+# ============================================================
+
+function CGE.pullback!(
+    ::typeof(LinearAlgebra.adjoint),
+    z::VectNode{T},
+    x::VectNode{T},
+) where {T}
+
+    x.metadata.derivative .+=
+        adjoint(z.metadata.derivative)
+
+    return z
+end
+
+
+
+# ============================================================
+# Row-wise softmax: numerical computation
+# ============================================================
+
+function softmax_rows(x)
+    z = x .- maximum(x; dims=2)
+    e = exp.(z)
+    return e ./ sum(e; dims=2)
+end
+
+
+# ============================================================
+# Row-wise softmax: graph operation
+# ============================================================
+
+function softmax_rows(x::VectNode{T}) where {T}
+    value = softmax_rows(x.value)
+
+    return CGE.Node{T,ReverseData{T}}(
+        :softmax_rows,
+        [x],
+        value,
+        CGE.metadata(ReverseData{T}, value)
+    )
+end
+
+
+
+# ============================================================
+# Row-wise softmax: reverse-mode pullback
+# ============================================================
+
+function CGE.pullback!(
+    ::Val{:softmax_rows},
+    z::VectNode{T},
+    x::VectNode{T},
+) where {T}
+
+    P = z.value
+    U = z.metadata.derivative
+
+    correction = sum(U .* P; dims=2)
+
+    x.metadata.derivative .+=
+        P .* (U .- correction)
+
+    return z
+end
 
 
 #--------------------------------------------
