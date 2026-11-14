@@ -10,7 +10,7 @@ using Statistics
 # 1. Configuration
 # ============================================================
 
-const EMBEDDING_DIMS = [32, 16, 8]
+const EMBEDDING_DIMS = [8, 16, 32]
 const RNG_SEED = 42
 
 # Keep the feedforward width proportional to embedding size

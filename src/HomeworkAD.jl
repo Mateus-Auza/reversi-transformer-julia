@@ -25,7 +25,11 @@ export Forward,
     gradient!,
     Player,
     load_positional_player,
+    TransformerPlayer,
+    load_transformer_player,
+    board_transformer,
+    board_state_loss,
+    position_to_token,
     download_wthor,
     read_wthor_records
-
 end

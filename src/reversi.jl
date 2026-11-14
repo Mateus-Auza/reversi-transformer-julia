@@ -49,27 +49,6 @@ function position_to_token(move)
     return (move.row - 1) * 8 + move.col
 end
 
-"""
-Select the highest-scoring legal move using the Transformer.
-"""
-function transformer_select_move(weights, tokens, moves)
-
-    isempty(moves) && return nothing
-
-    logits = reversi_transformer(tokens, weights)
-
-    scores = vec(logits[end, :])
-
-    legal_tokens = [
-        position_to_token(move)
-        for move in moves
-    ]
-
-    best_index = argmax(scores[legal_tokens])
-
-    return moves[best_index]
-end
-
 
 # ================================================================
 # 12. TRANSFORMER PLAYER - Code after training the transformer

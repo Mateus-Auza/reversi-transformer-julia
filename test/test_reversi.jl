@@ -10,7 +10,7 @@ import SafeTensors
 
 @testset "Positional Reversi player" begin
     weights = reshape(Float32.(1:64), 8, 8)
-    player = Player(weights)
+    player = HomeworkAD.Player(weights)
     game = Reversi.ReversiGame()
     move = Reversi.get_move(player, game)
     moves = Reversi.valid_moves(game)

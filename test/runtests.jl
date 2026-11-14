@@ -3,6 +3,7 @@
 
 using HomeworkAD
 using Test
+import HomeworkAD: Player
 
 import LinearAlgebra
 
@@ -17,16 +18,15 @@ include("test_reversi.jl")
 
 # It is easier to debug AD on small tests, start by making these tests work
 # Also add your own tests!
-#include("test_elementary.jl")
+include("test_elementary.jl")
 
 # When you feel ready try to differentiate neural networks
 # If it fails, it is easier to try to find a Minimum Reproducible Example (MRE)
 # and add it to `test_elementary.jl` rather than debug the AD on such complicated models
-#include("models.jl")
-#include("test_utils.jl")
-#include("test_first_order.jl")
-#include("test_more_layers.jl")
-
+include("models.jl")
+include("test_utils.jl")
+include("test_first_order.jl")
+include("test_more_layers.jl")
 # Part 2
 
 include("test_wthor.jl")
