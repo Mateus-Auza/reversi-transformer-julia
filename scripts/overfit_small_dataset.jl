@@ -36,8 +36,8 @@ function main()
         "data/processed/train_board.jls"
     )
 
-    # Select 8 distinct board states with consistent labels.
-    # This avoids contradictory targets for identical inputs.
+    # Select 8 unique board states to avoid duplicate inputs
+    # with potentially different target moves.
     small_data = NamedTuple[]
     seen = Dict{Any,Int}()
 
@@ -228,6 +228,9 @@ function main()
 
     final_loss = average_loss(weights, small_data)
     final_accuracy = accuracy(weights, small_data)
+    if final_accuracy < 0.99
+        @warn "Transformer did not memorize the 8 training positions."
+    end
 
     println("\n================================")
     println("OVERFITTING EXPERIMENT COMPLETE")
