@@ -17,3 +17,9 @@ Manifest.toml
 *.jl.cov
 *.jl.mem
 .DS_Store
+
+# Julia CI cache
+.julia/
+
+# Julia temporary files
+*.ji

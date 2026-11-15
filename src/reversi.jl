@@ -10,12 +10,11 @@ import SafeTensors
 # 1) the API to implement to be usable in the tournament
 # 2) how to deserialize weights with SafeTensors.jl
 # Replace it by your own player using a transformer during Part 2 of the project!
-
 """
     Player(square_weights)
 
-A small Reversi model that assigns a learned score to each square and selects
-the legal move with the largest score.
+A positional Reversi player retained for compatibility
+with the original tests.
 """
 struct Player{M<:AbstractMatrix} <: Reversi.Player
     square_weights::M
@@ -30,18 +29,12 @@ end
 function Reversi.get_move(player::Player, game::Reversi.ReversiGame)
     moves = Reversi.valid_moves(game)
     isempty(moves) && return nothing
-    return argmax(move -> player.square_weights[move.row, move.col], moves)
+
+    return argmax(
+        move -> player.square_weights[move.row, move.col],
+        moves
+    )
 end
-
-"""Load a `Player` from a SafeTensors checkpoint."""
-function load_positional_player(path)
-    tensors = SafeTensors.deserialize(path)
-    haskey(tensors, "square_weights") ||
-        throw(ArgumentError("checkpoint does not contain `square_weights`"))
-    return Player(tensors["square_weights"])
-end
-
-
 """
 Convert a Reversi board position to a token ID.
 """
@@ -94,3 +87,5 @@ function Reversi.get_move(
     return moves[best_index]
 end
 
+
+#const Player = TransformerPlayer
