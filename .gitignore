@@ -1,1 +1,25 @@
 Manifest.toml
+# Local documentation and project review
+/project_review/
+/docs/
+
+# Datasets
+/data/
+
+# Generated checkpoints (optional)
+/checkpoints/*.jls
+/checkpoints/*.csv
+
+# Local scripts
+/scripts/update_project_review.ps1
+
+# Julia temporary files
+*.jl.cov
+*.jl.mem
+.DS_Store
+
+# Julia CI cache
+.julia/
+
+# Julia temporary files
+*.ji

@@ -1,5 +1,7 @@
 # Copyright (c) 2025 Adeline Colson, Benoît Legat, and Sophie Lequeu
 # SPDX-License-Identifier: MIT
+# wthor.jl
+
 
 import Downloads
 import Reversi

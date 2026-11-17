@@ -1,11 +1,23 @@
+
 test:
   image: julia:1.13
   tags: [linma2472]
-  timeout: 10m
+  timeout: 30m
+
   variables:
     JULIA_NUM_THREADS: "2"
     OPENBLAS_NUM_THREADS: "1"
+    JULIA_NUM_PRECOMPILE_TASKS: "2"
+    JULIA_PKG_PRECOMPILE_AUTO: "0"
+    JULIA_DEPOT_PATH: "$CI_PROJECT_DIR/.julia"
+
+  cache:
+    key: "julia-1.13"
+    paths:
+      - .julia/
+
   script:
     - julia --version
-    - julia --project=test -e 'import Pkg; Pkg.instantiate()'
-    - julia --project=test test/runtests.jl
+    - time julia --project=test -e 'import Pkg; Pkg.instantiate()'
+    - time julia --project=test test/runtests.jl
+
