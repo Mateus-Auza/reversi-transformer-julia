@@ -1,0 +1,27 @@
+﻿=== CURRENT BRANCH ===
+Branch_Mateus_2.0
+
+=== STATUS ===
+On branch Branch_Mateus_2.0
+Your branch is ahead of 'origin/Branch_Mateus_2.0' by 2 commits.
+  (use "git push" to publish your local commits)
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   docs/Notes_Transformer.jl
+	modified:   scripts/overfit_small_dataset.jl
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	project_review/
+	scripts/update_project_review.ps1
+
+no changes added to commit (use "git add" and/or "git commit -a")
+
+=== RECENT COMMITS ===
+c6fd050 Reorganize project files and update references
+e206bc8 Changes Transformer v4
+40a02e0 Change Gitlab CI v2
+e3616ef Modification of -gitlab-ci.yml
+842255b Transformer v3

@@ -1,0 +1,48 @@
+﻿=== AD SCALING BENCHMARK ===
+
+============================================
+Benchmarking embedding dimension d = 8
+Feedforward dimension d_ff = 16
+============================================
+Forward:  0.0671 ms | 0.220 MiB | 76 allocations
+Gradient: 0.2190 ms | 0.886 MiB | 631 allocations
+Gradient/forward ratio: 3.26x
+
+============================================
+Benchmarking embedding dimension d = 16
+Feedforward dimension d_ff = 32
+============================================
+Forward:  0.1188 ms | 0.275 MiB | 76 allocations
+Gradient: 0.3380 ms | 1.218 MiB | 651 allocations
+Gradient/forward ratio: 2.85x
+
+============================================
+Benchmarking embedding dimension d = 32
+Feedforward dimension d_ff = 64
+============================================
+Forward:  0.2216 ms | 0.384 MiB | 76 allocations
+Gradient: 0.7403 ms | 1.963 MiB | 651 allocations
+Gradient/forward ratio: 3.34x
+
+================ AD SCALING BENCHMARK ================
+    d   d_ff   Forward ms  Gradient ms      Ratio   Memory MiB  Allocations
+    8     16       0.0671       0.2190       3.26        0.886          631
+   16     32       0.1188       0.3380       2.85        1.218          651
+   32     64       0.2216       0.7403       3.34        1.963          651
+
+================ RELATIVE SCALING ================
+d = 8  | Gradient time = 0.2190 ms | Relative to d=8: 1.00x
+d = 16 | Gradient time = 0.3380 ms | Relative to d=8: 1.54x
+d = 32 | Gradient time = 0.7403 ms | Relative to d=8: 3.38x
+=== TRANSFORMER GRADIENT BENCHMARK ===
+Warming up Julia...
+Benchmarking 1000 gradients...
+
+================================
+BOARD TRANSFORMER BENCHMARK
+================================
+Total benchmark time: 0.852 seconds
+Average gradient time: 0.000852 seconds
+Gradients per second: 1173.10
+Estimated full epoch: 1.92 minutes
+Estimated 10 epochs: 0.32 hours

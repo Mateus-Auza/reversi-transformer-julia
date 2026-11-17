@@ -11,6 +11,39 @@ function elementary_gradient(f, components...)
     return HomeworkAD.gradient(w -> f(w.components...), weights).components
 end
 
+
+# Our own tests
+@testset "Broadcasted addition" begin
+    x = [1.0, 2.0, 3.0]
+    y = [4.0, 5.0, 6.0]
+
+    dx, dy = elementary_gradient((x, y) -> sum(x .+ y), x, y)
+
+    @show dx
+    @show dy
+
+    @test dx ≈ ones(3)
+    @test dy ≈ ones(3)
+end
+
+@testset "Elementwise power" begin
+    x = [1.0, -2.0, 3.0]
+    (dx,) = elementary_gradient(x -> sum(x .^ 3), x)
+    @test dx ≈ 3 .* x .^ 2
+end
+
+@testset "Matrix multiplication" begin
+        A = [1.0 2.0; 3.0 4.0]
+        B = [5.0 6.0 7.0; 8.0 9.0 10.0]
+        dA, dB = elementary_gradient((A, B) -> sum(A * B), A, B)
+        output_derivative = ones(size(A, 1), size(B, 2))
+        @test dA ≈ output_derivative * LinearAlgebra.adjoint(B)
+        @test dB ≈ LinearAlgebra.adjoint(A) * output_derivative
+    end
+
+
+
+# Overall Tests
 @testset "Elementary first-order reverse AD" begin
 
     # Test 1: Broadcasted Addition
@@ -75,3 +108,5 @@ end
         @test dB ≈ LinearAlgebra.adjoint(A) * output_derivative
     end
 end
+
+
