@@ -25,6 +25,7 @@ try {
         "src/board_transformer.jl",
         "scripts/prepare_reversi_data.jl",
         "scripts/train_transformer.jl",
+        "src/positional_player.jl",
         "scripts/evaluate_transformer.jl",
         "scripts/benchmark_ad_scaling.jl",
         "scripts/benchmark_training_gradients.jl",
@@ -33,9 +34,9 @@ try {
         "test/runtests.jl",
         "test/models.jl",
         "test/test_attention.jl",
-        "test/test_transformer_gradients.jl",
         "test/test_move_selection.jl",
-        "test/test_checkpoint.jl"
+        "test/test_checkpoint.jl",
+        "test/test_board_gradient.jl"
     )
 
     $context = Join-Path $review "project_context.txt"

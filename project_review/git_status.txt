@@ -1,27 +1,33 @@
 ﻿=== CURRENT BRANCH ===
-Branch_Mateus_2.0
+main
 
 === STATUS ===
-On branch Branch_Mateus_2.0
-Your branch is ahead of 'origin/Branch_Mateus_2.0' by 2 commits.
-  (use "git push" to publish your local commits)
+On branch main
+Your branch and 'origin/main' have diverged,
+and have 16 and 1 different commits each, respectively.
+  (use "git pull" if you want to integrate the remote branch with yours)
 
 Changes not staged for commit:
-  (use "git add <file>..." to update what will be committed)
+  (use "git add/rm <file>..." to update what will be committed)
   (use "git restore <file>..." to discard changes in working directory)
-	modified:   docs/Notes_Transformer.jl
-	modified:   scripts/overfit_small_dataset.jl
+	modified:   project_review/project_context.txt
+	modified:   scripts/update_project_review.ps1
+	modified:   test/Project.toml
+	modified:   test/runtests.jl
+	modified:   test/test_attention.jl
+	modified:   test/test_checkpoint.jl
+	modified:   test/test_move_selection.jl
+	deleted:    test/test_transformer_gradients.jl
 
 Untracked files:
   (use "git add <file>..." to include in what will be committed)
-	project_review/
-	scripts/update_project_review.ps1
+	test/test_board_gradients.jl
 
 no changes added to commit (use "git add" and/or "git commit -a")
 
 === RECENT COMMITS ===
-c6fd050 Reorganize project files and update references
-e206bc8 Changes Transformer v4
-40a02e0 Change Gitlab CI v2
-e3616ef Modification of -gitlab-ci.yml
-842255b Transformer v3
+ab1bf53 Transformer tournment
+629b56e Changes transformer v6.1
+40c3295 Changes transformer v6
+ca60754 Transformer mini change
+cd35548 Updated .gitignore

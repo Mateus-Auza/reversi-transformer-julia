@@ -1,39 +1,29 @@
-# Copyright (c) 2025 Adeline Colson, Benoît Legat, and Sophie Lequeu
-# SPDX-License-Identifier: MIT
-
+#Copyright (c) 2025 Adeline Colson, Benoît Legat, and Sophie Lequeu
+#SPDX-License-Identifier: MIT
 using HomeworkAD
 using Test
 import HomeworkAD: Player
-
 import LinearAlgebra
 
-# Tournament
+#PART 0: Tournament compatibility
+@time include("test_reversi.jl")
 
-# This test file should already work with the default Reversi AI in src/reversi.jl
-# It will also make sure it continues to work after your changes
-# If it fails, it means your AI won't be able to run in the tournament!
-include("test_reversi.jl")
+#PART 1: Automatic differentiation
 
-# Part 1
-
-# It is easier to debug AD on small tests, start by making these tests work
-# Also add your own tests!
-include("test_elementary.jl")
-
-# When you feel ready try to differentiate neural networks
-# If it fails, it is easier to try to find a Minimum Reproducible Example (MRE)
-# and add it to `test_elementary.jl` rather than debug the AD on such complicated models
+@time include("test_elementary.jl")
 include("models.jl")
 include("test_utils.jl")
-include("test_first_order.jl")
-include("test_more_layers.jl")
-# Part 2
+@time include("test_first_order.jl")
+@time include("test_more_layers.jl")
 
-include("test_wthor.jl")
+# PART 2: Transformer and Reversi
 
-# For transformers, write your own tests !
-
-#include("test_transformer_player.jl")
+@time include("test_wthor.jl")
+@time include("test_attention.jl")
+@time include("test_checkpoint.jl")
+@time include("test_move_selection.jl")
+@time include("test_board_gradients.jl")
+@time include("test_transformer_player.jl")
 
 # Part 3
 

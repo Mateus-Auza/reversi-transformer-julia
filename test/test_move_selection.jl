@@ -1,69 +1,40 @@
-# test_move_selection.jl
 
 using HomeworkAD
-using Serialization
-
-matrices = deserialize("models/best_transformer.jls")
-weights = Flatten(matrices...)
-
-# Example move history
-tokens = [66, 20, 19, 27]
-
-# Example candidate positions
-moves = [
-    (row=4, col=3),
-    (row=5, col=4),
-    (row=6, col=5)
-]
-
-selected = HomeworkAD.transformer_select_move(
-    weights,
-    tokens,
-    moves
-)
-
-println("Selected move: ", selected)
-
-@assert selected in moves
-
-println("Move selection test passed!")
-
-
-
 using Reversi
+using Test
 
-println("Fields of ReversiGame:")
-println(fieldnames(Reversi.ReversiGame))
+@testset "Transformer move selection" begin
 
-println("\nAvailable methods:")
-println(methods(Reversi.get_move))
+    checkpoint_path = joinpath(
+        @__DIR__,
+        "..",
+        "checkpoints",
+        "board_transformer_best.jls"
+    )
 
-println("\nReversiGame constructors:")
-println(methods(Reversi.ReversiGame))
+    @test isfile(checkpoint_path)
 
+    if isfile(checkpoint_path)
+        player = HomeworkAD.load_transformer_player(checkpoint_path)
 
-# We use a move-history Transformer - no board state transformer is needed for this test
+        @test player isa HomeworkAD.TransformerPlayer
 
-using Reversi
+        # Create a Reversi game
+        game = Reversi.ReversiGame()
 
-game = Reversi.ReversiGame()
+        # Get legal moves
+        legal_moves = Reversi.valid_moves(game)
 
-println("Initial board:")
-println(Reversi.board_to_matrix(game))
+        @test !isempty(legal_moves)
 
-println("\nLegal moves:")
-moves = Reversi.valid_moves(game)
-println(moves)
+        # Select a move using the transformer
+        selected_move = Reversi.get_move(player, game)
 
-println("\nMove type:")
-println(typeof(first(moves)))
+        println("Legal moves: ", legal_moves)
+        println("Selected move: ", selected_move)
 
-println("\nMove operation:")
-println(methods(Reversi.make_move!))
-
-println("\nNext-state operation:")
-println(methods(Reversi.next_state))
-
-println("\nCurrent player:")
-println(game.current_player)
+        # The selected move must be legal
+        @test selected_move in legal_moves
+    end
+end
 

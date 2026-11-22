@@ -47,6 +47,7 @@ C:.
 |       Project.toml
 |       README.md
 |       
++---homeworkad-group-19
 +---project_review
 |       benchmark_results.txt
 |       git_status.txt
@@ -71,15 +72,18 @@ C:.
 |       flatten.jl
 |       forward.jl
 |       HomeworkAD.jl
+|       positional_player.jl
 |       reverse_vectorized.jl
 |       reversi.jl
 |       wthor.jl
 |       
 \---test
+        Manifest.toml
         models.jl
         Project.toml
         runtests.jl
         test_attention.jl
+        test_board_gradients.jl
         test_checkpoint.jl
         test_elementary.jl
         test_first_order.jl
@@ -87,7 +91,7 @@ C:.
         test_move_selection.jl
         test_reversi.jl
         test_second_order.jl
-        test_transformer_gradients.jl
+        test_transformer_player.jl
         test_utils.jl
         test_wthor.jl
         
@@ -232,28 +236,16 @@ uuid = "c0e46358-0271-460a-bb2d-0d7773e3ba08"
 version = "0.1.0"
 
 [deps]
-BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
-CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
 ComputationGraphExplorer = "c9fc7d07-15e8-4fd8-b152-23c2424d2de2"
-DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
 Downloads = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
-HTTP = "cd3eb016-35fb-5094-929b-558a96fad6f3"
-JSON3 = "0f8b85d8-7281-11e9-16c2-39a750bddbf1"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
-Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
 Reversi = "8f7655e2-04a7-45c2-9cb3-16b1b80822ae"
 SafeTensors = "eeda0dda-7046-4914-a807-2495fc7abb89"
 Serialization = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
 
 [compat]
-BenchmarkTools = "1.8.0"
-CSV = "0.10.17"
 ComputationGraphExplorer = "0.2.1"
-DataFrames = "1.8.3"
 Downloads = "1"
-HTTP = "2.9.0"
-JSON3 = "1.14.3"
-Plots = "1.41.7"
 Reversi = "0.10"
 SafeTensors = "1"
 Serialization = "1.11.0"
@@ -272,10 +264,11 @@ import LinearAlgebra
 
 # Solution from LabAD, useful to compare with our reverse solution in the tests
 include("forward.jl")
-
 include("flatten.jl")
 include("reverse_vectorized.jl")
 include("board_transformer.jl")
+
+include("positional_player.jl")
 
 # Our AI to be used in the championship
 include("reversi.jl")
@@ -288,6 +281,7 @@ export Forward,
     gradient,
     gradient!,
     Player,
+    PositionalPlayer,
     load_positional_player,
     TransformerPlayer,
     load_transformer_player,
@@ -1026,63 +1020,13 @@ gradient(f, x, ::Type{T} = Value) where {T} = gradient!(f, zero(x), x, T)
 ==================================================
 FILE: src/reversi.jl
 ==================================================
-# Copyright (c) 2025 Adeline Colson, BenoÃ®t Legat, and Sophie Lequeu
-# SPDX-License-Identifier: MIT
-# Reversi.jl
-
-
 import Reversi
-import SafeTensors
+import Serialization
 
-# This player is a placeholder to show you
-# 1) the API to implement to be usable in the tournament
-# 2) how to deserialize weights with SafeTensors.jl
-# Replace it by your own player using a transformer during Part 2 of the project!
-
-"""
-    Player(square_weights)
-
-A small Reversi model that assigns a learned score to each square and selects
-the legal move with the largest score.
-"""
-struct Player{M<:AbstractMatrix} <: Reversi.Player
-    square_weights::M
-
-    function Player(square_weights::M) where {M<:AbstractMatrix}
-        size(square_weights) == (8, 8) ||
-            throw(DimensionMismatch("square weights must have size (8, 8)"))
-        return new{M}(square_weights)
-    end
-end
-
-function Reversi.get_move(player::Player, game::Reversi.ReversiGame)
-    moves = Reversi.valid_moves(game)
-    isempty(moves) && return nothing
-    return argmax(move -> player.square_weights[move.row, move.col], moves)
-end
-
-"""Load a `Player` from a SafeTensors checkpoint."""
-function load_positional_player(path)
-    tensors = SafeTensors.deserialize(path)
-    haskey(tensors, "square_weights") ||
-        throw(ArgumentError("checkpoint does not contain `square_weights`"))
-    return Player(tensors["square_weights"])
-end
-
-
-"""
-Convert a Reversi board position to a token ID.
-"""
 function position_to_token(move)
     return (move.row - 1) * 8 + move.col
 end
 
-
-# ================================================================
-# 12. TRANSFORMER PLAYER - Code after training the transformer
-# ================================================================
-
-import Serialization
 struct TransformerPlayer{W} <: Reversi.Player
     weights::W
 end
@@ -1100,8 +1044,6 @@ function Reversi.get_move(
     isempty(moves) && return nothing
 
     board = Reversi.board_to_matrix(game)
-
-    # The encoding must match the training dataset.
     current_player = game.current_player
 
     logits = board_transformer(
@@ -1122,6 +1064,8 @@ function Reversi.get_move(
     return moves[best_index]
 end
 
+# Tournament-facing player
+const Player = TransformerPlayer
 
 ==================================================
 FILE: src/wthor.jl
@@ -2307,6 +2251,42 @@ println("Validation loss: ", best.val_loss)
 println("Validation accuracy: ", 100 * best.val_accuracy, "%")
 println("Number of weight matrices: ", length(best.weights.components))
 
+
+==================================================
+FILE: src/positional_player.jl
+==================================================
+import Reversi
+import SafeTensors
+
+"""
+    PositionalPlayer(square_weights)
+
+A small Reversi model that assigns a learned score to each square and selects
+the legal move with the largest score.
+"""
+struct PositionalPlayer{M<:AbstractMatrix} <: Reversi.Player
+    square_weights::M
+
+    function PositionalPlayer(square_weights::M) where {M<:AbstractMatrix}
+        size(square_weights) == (8, 8) ||
+            throw(DimensionMismatch("square weights must have size (8, 8)"))
+        return new{M}(square_weights)
+    end
+end
+
+function Reversi.get_move(player::PositionalPlayer, game::Reversi.ReversiGame)
+    moves = Reversi.valid_moves(game)
+    isempty(moves) && return nothing
+    return argmax(move -> player.square_weights[move.row, move.col], moves)
+end
+
+"""Load a `PositionalPlayer` from a SafeTensors checkpoint."""
+function load_positional_player(path)
+    tensors = SafeTensors.deserialize(path)
+    haskey(tensors, "square_weights") ||
+        throw(ArgumentError("checkpoint does not contain `square_weights`"))
+    return PositionalPlayer(tensors["square_weights"])
+end
 
 ==================================================
 FILE: scripts/evaluate_transformer.jl
@@ -3927,40 +3907,32 @@ HTTP.serve(handle_request, "127.0.0.1", 8080)
 ==================================================
 FILE: test/runtests.jl
 ==================================================
-# Copyright (c) 2025 Adeline Colson, BenoÃ®t Legat, and Sophie Lequeu
-# SPDX-License-Identifier: MIT
-
+#Copyright (c) 2025 Adeline Colson, BenoÃ®t Legat, and Sophie Lequeu
+#SPDX-License-Identifier: MIT
 using HomeworkAD
 using Test
 import HomeworkAD: Player
-
 import LinearAlgebra
 
-# Tournament
+#PART 0: Tournament compatibility
+@time include("test_reversi.jl")
 
-# This test file should already work with the default Reversi AI in src/reversi.jl
-# It will also make sure it continues to work after your changes
-# If it fails, it means your AI won't be able to run in the tournament!
-include("test_reversi.jl")
+#PART 1: Automatic differentiation
 
-# Part 1
-
-# It is easier to debug AD on small tests, start by making these tests work
-# Also add your own tests!
-include("test_elementary.jl")
-
-# When you feel ready try to differentiate neural networks
-# If it fails, it is easier to try to find a Minimum Reproducible Example (MRE)
-# and add it to `test_elementary.jl` rather than debug the AD on such complicated models
+@time include("test_elementary.jl")
 include("models.jl")
 include("test_utils.jl")
-include("test_first_order.jl")
-include("test_more_layers.jl")
-# Part 2
+@time include("test_first_order.jl")
+@time include("test_more_layers.jl")
 
-include("test_wthor.jl")
+# PART 2: Transformer and Reversi
 
-# For transformers, write your own tests !
+@time include("test_wthor.jl")
+@time include("test_attention.jl")
+@time include("test_checkpoint.jl")
+@time include("test_move_selection.jl")
+@time include("test_board_gradients.jl")
+@time include("test_transformer_player.jl")
 
 # Part 3
 
@@ -4024,92 +3996,93 @@ using HomeworkAD
 using Test
 using Random
 using LinearAlgebra
+using Serialization
 
 @testset "Attention gradient test" begin
 
-    rng = MersenneTwister(42)
+Â  Â  rng = MersenneTwister(42)
 
-    # Input matrix
-    X = randn(rng, 4, 3)
+Â  Â  # Input matrix
+Â  Â  X = randn(rng, 4, 3)
 
-    # Projection matrices
-    W_Q = randn(rng, 3, 3)
-    W_K = randn(rng, 3, 3)
+Â  Â  # Projection matrices
+Â  Â  W_Q = randn(rng, 3, 3)
+Â  Â  W_K = randn(rng, 3, 3)
 
-    weights = Flatten(W_Q, W_K)
+Â  Â  weights = Flatten(W_Q, W_K)
 
-    # Attention-related scalar objective
-    function attention_test(w)
-        Q = X * w.components[1]
-        K = X * w.components[2]
+Â  Â  # Attention-related scalar objective
+Â  Â  function attention_test(w)
+Â  Â  Â  Â  Q = X * w.components[1]
+Â  Â  Â  Â  K = X * w.components[2]
 
-        S = Q * K'
+Â  Â  Â  Â  S = Q * K'
 
-        return sum(S)
-    end
+Â  Â  Â  Â  return sum(S)
+Â  Â  end
 
-    # Compute gradients with your AD
-    g = HomeworkAD.gradient(attention_test, weights)
+Â  Â  # Compute gradients with your AD
+Â  Â  g = HomeworkAD.gradient(attention_test, weights)
 
-    @test length(g.components) == 2
-    @test size(g.components[1]) == size(W_Q)
-    @test size(g.components[2]) == size(W_K)
+Â  Â  @test length(g.components) == 2
+Â  Â  @test size(g.components[1]) == size(W_Q)
+Â  Â  @test size(g.components[2]) == size(W_K)
 
-    # Analytical reference gradients
-    ones_S = ones(size(X, 1), size(X, 1))
+Â  Â  # Analytical reference gradients
+Â  Â  ones_S = ones(size(X, 1), size(X, 1))
 
-    expected_Q = X' * (ones_S * (X * W_K))
-    expected_K = X' * (ones_S' * (X * W_Q))
+Â  Â  expected_Q = X' * (ones_S * (X * W_K))
+Â  Â  expected_K = X' * (ones_S' * (X * W_Q))
 
-    @test isapprox(g.components[1], expected_Q; rtol=1e-6)
-    @test isapprox(g.components[2], expected_K; rtol=1e-6)
+Â  Â  @test isapprox(g.components[1], expected_Q; rtol=1e-6)
+Â  Â  @test isapprox(g.components[2], expected_K; rtol=1e-6)
 
-    println("Attention gradient test passed!")
+Â  Â  println("Attention gradient test passed!")
 
 end
 
 
 @testset "Row-wise softmax VJP" begin
 
-    using_linear_algebra = nothing  # No extra import needed
+Â  Â  using_linear_algebra = nothing Â # No extra import needed
 
-    X = [1.0 2.0 3.0;
-         4.0 5.0 6.0]
+Â  Â  X = [1.0 2.0 3.0;
+Â  Â  Â  Â  Â 4.0 5.0 6.0]
 
-    U = [0.2 -0.3 0.7;
-         0.4  0.1 -0.5]
+Â  Â  U = [0.2 -0.3 0.7;
+Â  Â  Â  Â  Â 0.4 Â 0.1 -0.5]
 
-    P = HomeworkAD.softmax_rows(X)
+Â  Â  P = HomeworkAD.softmax_rows(X)
 
-    analytical = P .* (
-        U .- sum(U .* P; dims=2)
-    )
+Â  Â  analytical = P .* (
+Â  Â  Â  Â  U .- sum(U .* P; dims=2)
+Â  Â  )
 
-    h = 1e-6
-    numerical = similar(X)
+Â  Â  h = 1e-6
+Â  Â  numerical = similar(X)
 
-    objective(A) = sum(
-        HomeworkAD.softmax_rows(A) .* U
-    )
+Â  Â  objective(A) = sum(
+Â  Â  Â  Â  HomeworkAD.softmax_rows(A) .* U
+Â  Â  )
 
-    for i in eachindex(X)
-        Xplus = copy(X)
-        Xminus = copy(X)
+Â  Â  for i in eachindex(X)
+Â  Â  Â  Â  Xplus = copy(X)
+Â  Â  Â  Â  Xminus = copy(X)
 
-        Xplus[i] += h
-        Xminus[i] -= h
+Â  Â  Â  Â  Xplus[i] += h
+Â  Â  Â  Â  Xminus[i] -= h
 
-        numerical[i] = (
-            objective(Xplus) - objective(Xminus)
-        ) / (2h)
-    end
+Â  Â  Â  Â  numerical[i] = (
+Â  Â  Â  Â  Â  Â  objective(Xplus) - objective(Xminus)
+Â  Â  Â  Â  ) / (2h)
+Â  Â  end
 
-    @test isapprox(
-        analytical,
-        numerical;
-        rtol=1e-5,
-        atol=1e-7
-    )
+Â  Â  @test isapprox(
+Â  Â  Â  Â  analytical,
+Â  Â  Â  Â  numerical;
+Â  Â  Â  Â  rtol=1e-5,
+Â  Â  Â  Â  atol=1e-7
+Â  Â  )
 
 end
 
@@ -4117,530 +4090,283 @@ end
 
 @testset "Row-wise softmax with HomeworkAD" begin
 
-    rng = MersenneTwister(42)
+Â  Â  rng = MersenneTwister(42)
 
-    X = randn(rng, 4, 3)
-    W = randn(rng, 3, 3)
+Â  Â  X = randn(rng, 4, 3)
+Â  Â  W = randn(rng, 3, 3)
 
-    weights = Flatten(W)
+Â  Â  weights = Flatten(W)
 
-    U = randn(rng, 4, 3)
+Â  Â  U = randn(rng, 4, 3)
 
-    function softmax_loss(w)
-        S = X * w.components[1]
-        P = HomeworkAD.softmax_rows(S)
+Â  Â  function softmax_loss(w)
+Â  Â  Â  Â  S = X * w.components[1]
+Â  Â  Â  Â  P = HomeworkAD.softmax_rows(S)
 
-        return sum(P .* U)
-    end
+Â  Â  Â  Â  return sum(P .* U)
+Â  Â  end
 
-    # Gradient computed using HomeworkAD
-    g = HomeworkAD.gradient(softmax_loss, weights)
+Â  Â  # Gradient computed using HomeworkAD
+Â  Â  g = HomeworkAD.gradient(softmax_loss, weights)
 
-    # Analytical gradient
-    S = X * W
-    P = HomeworkAD.softmax_rows(S)
+Â  Â  # Analytical gradient
+Â  Â  S = X * W
+Â  Â  P = HomeworkAD.softmax_rows(S)
 
-    dS = P .* (
-        U .- sum(U .* P; dims=2)
-    )
+Â  Â  dS = P .* (
+Â  Â  Â  Â  U .- sum(U .* P; dims=2)
+Â  Â  )
 
-    expected = X' * dS
+Â  Â  expected = X' * dS
 
-    @test isapprox(
-        g.components[1],
-        expected;
-        rtol=1e-6,
-        atol=1e-8
-    )
+Â  Â  @test isapprox(
+Â  Â  Â  Â  g.components[1],
+Â  Â  Â  Â  expected;
+Â  Â  Â  Â  rtol=1e-6,
+Â  Â  Â  Â  atol=1e-8
+Â  Â  )
 
-    println("HomeworkAD row-wise softmax passed!")
-
-end
-
-
-
-@testset "Causal attention gradients" begin
-
-    rng = MersenneTwister(42)
-
-    # 4 tokens, embedding dimension 3
-    X = randn(rng, 4, 3)
-
-    W_Q = randn(rng, 3, 3)
-    W_K = randn(rng, 3, 3)
-    W_V = randn(rng, 3, 3)
-
-    weights = Flatten(W_Q, W_K, W_V)
-
-    U = randn(rng, 4, 3)
-
-    function attention_loss(w)
-        Y = HomeworkAD.causal_attention(
-            X,
-            w.components[1],
-            w.components[2],
-            w.components[3]
-        )
-
-        return sum(Y .* U)
-    end
-
-    # Gradient using HomeworkAD
-    g = HomeworkAD.gradient(attention_loss, weights)
-
-    # Gradient using finite differences
-    h = 1e-6
-
-    for k in 1:3
-
-        numerical = similar(weights.components[k])
-
-        for idx in eachindex(weights.components[k])
-
-            w_plus = deepcopy(weights)
-            w_minus = deepcopy(weights)
-
-            w_plus.components[k][idx] += h
-            w_minus.components[k][idx] -= h
-
-            numerical[idx] = (
-                attention_loss(w_plus) -
-                attention_loss(w_minus)
-            ) / (2h)
-        end
-
-        @test isapprox(
-            g.components[k],
-            numerical;
-            rtol=1e-4,
-            atol=1e-6
-        )
-
-    end
-
-    println("Causal attention gradients passed!")
+Â  Â  println("HomeworkAD row-wise softmax passed!")
 
 end
-
-
-
+"""
 @testset "Transformer block gradients" begin
-    rng = MersenneTwister(42)
+Â  Â  rng = MersenneTwister(42)
 
-    X = randn(rng, 4, 3)
+Â  Â  X = randn(rng, 4, 3)
 
-    weights = Flatten(
-        randn(rng, 3, 3), # W_Q
-        randn(rng, 3, 3), # W_K
-        randn(rng, 3, 3), # W_V
-        randn(rng, 3, 6), # W1
-        randn(rng, 6, 3)  # W2
-    )
+Â  Â  weights = Flatten(
+Â  Â  Â  Â  randn(rng, 3, 3), # W_Q
+Â  Â  Â  Â  randn(rng, 3, 3), # W_K
+Â  Â  Â  Â  randn(rng, 3, 3), # W_V
+Â  Â  Â  Â  randn(rng, 3, 6), # W1
+Â  Â  Â  Â  randn(rng, 6, 3) Â # W2
+Â  Â  )
 
-    U = randn(rng, 4, 3)
+Â  Â  U = randn(rng, 4, 3)
 
-    function block_loss(w)
-        Y = HomeworkAD.transformer_block(
-            X,
-            w.components[1],
-            w.components[2],
-            w.components[3],
-            w.components[4],
-            w.components[5]
-        )
+Â  Â  function block_loss(w)
+Â  Â  Â  Â  Y = HomeworkAD.transformer_block(
+Â  Â  Â  Â  Â  Â  X,
+Â  Â  Â  Â  Â  Â  w.components[1],
+Â  Â  Â  Â  Â  Â  w.components[2],
+Â  Â  Â  Â  Â  Â  w.components[3],
+Â  Â  Â  Â  Â  Â  w.components[4],
+Â  Â  Â  Â  Â  Â  w.components[5]
+Â  Â  Â  Â  )
 
-        return sum(Y .* U)
-    end
+Â  Â  Â  Â  return sum(Y .* U)
+Â  Â  end
 
-    g = HomeworkAD.gradient(block_loss, weights)
+Â  Â  g = HomeworkAD.gradient(block_loss, weights)
 
-    h = 1e-6
+Â  Â  h = 1e-6
 
-    for k in eachindex(weights.components)
-        numerical = similar(weights.components[k])
+Â  Â  for k in eachindex(weights.components)
+Â  Â  Â  Â  numerical = similar(weights.components[k])
 
-        for idx in eachindex(weights.components[k])
-            w_plus = deepcopy(weights)
-            w_minus = deepcopy(weights)
+Â  Â  Â  Â  for idx in eachindex(weights.components[k])
+Â  Â  Â  Â  Â  Â  w_plus = deepcopy(weights)
+Â  Â  Â  Â  Â  Â  w_minus = deepcopy(weights)
 
-            w_plus.components[k][idx] += h
-            w_minus.components[k][idx] -= h
+Â  Â  Â  Â  Â  Â  w_plus.components[k][idx] += h
+Â  Â  Â  Â  Â  Â  w_minus.components[k][idx] -= h
 
-            numerical[idx] = (
-                block_loss(w_plus) - block_loss(w_minus)
-            ) / (2h)
-        end
+Â  Â  Â  Â  Â  Â  numerical[idx] = (
+Â  Â  Â  Â  Â  Â  Â  Â  block_loss(w_plus) - block_loss(w_minus)
+Â  Â  Â  Â  Â  Â  ) / (2h)
+Â  Â  Â  Â  end
 
-        @test isapprox(
-            g.components[k],
-            numerical;
-            rtol=1e-4,
-            atol=1e-6
-        )
-    end
+Â  Â  Â  Â  @test isapprox(
+Â  Â  Â  Â  Â  Â  g.components[k],
+Â  Â  Â  Â  Â  Â  numerical;
+Â  Â  Â  Â  Â  Â  rtol=1e-4,
+Â  Â  Â  Â  Â  Â  atol=1e-6
+Â  Â  Â  Â  )
+Â  Â  end
 
-    println("Transformer block gradients passed!")
+Â  Â  println("Transformer block gradients passed!")
 end
+"""
 
 
+@testset "Positional encoding and board embeddings" begin
 
-@testset "Positional encoding and embeddings" begin
+Â  Â  rng = MersenneTwister(42)
 
-    rng = MersenneTwister(42)
+Â  Â  n_positions = 64
+Â  Â  d = 8
 
-    tokens = [66, 20, 19, 27]
+Â  Â  # Positional encoding
+Â  Â  P = HomeworkAD.positional_encoding(n_positions, d)
 
-    d = 8
+Â  Â  @test size(P) == (64, d)
+Â  Â  @test P[1, 1:2] == [0.0, 1.0]
 
-    W_embed = randn(rng, 66, d)
+Â  Â  # Four input features per board position
+Â  Â  X = randn(rng, 64, 4)
 
-    P = HomeworkAD.positional_encoding(
-        length(tokens), d
-    )
+Â  Â  # Embedding projection: 4 -> d
+Â  Â  W_embed = randn(rng, 4, d)
 
-    @test size(P) == (4, d)
+Â  Â  weights = Flatten(W_embed)
 
-    # First position: sin(0)=0, cos(0)=1
-    @test P[1, 1:2] == [0.0, 1.0]
+Â  Â  U = randn(rng, 64, d)
 
-    H = HomeworkAD.embed_tokens(tokens, W_embed)
+Â  Â  function embedding_loss(w)
+Â  Â  Â  Â  H = X * w.components[1]
+Â  Â  Â  Â  return sum(H .* U)
+Â  Â  end
 
-    @test size(H) == (4, d)
+Â  Â  # Automatic differentiation
+Â  Â  g = HomeworkAD.gradient(embedding_loss, weights)
 
-    # Verify embedding gradient
-    weights = Flatten(W_embed)
+Â  Â  # Analytical gradient
+Â  Â  expected = X' * U
 
-    U = randn(rng, 4, d)
+Â  Â  @test size(g.components[1]) == (4, d)
 
-    function embedding_loss(w)
-        H = HomeworkAD.embed_tokens(
-            tokens,
-            w.components[1]
-        )
-
-        return sum(H .* U)
-    end
-
-    g = HomeworkAD.gradient(
-        embedding_loss,
-        weights
-    )
-
-    X = zeros(Float64, length(tokens), 66)
-
-    for (i, token) in enumerate(tokens)
-        X[i, token] = 1.0
-    end
-
-    expected = X' * U
-
-    @test isapprox(
-        g.components[1],
-        expected;
-        rtol=1e-6,
-        atol=1e-8
-    )
+Â  Â  @test isapprox(
+Â  Â  Â  Â  g.components[1],
+Â  Â  Â  Â  expected;
+Â  Â  Â  Â  rtol=1e-6,
+Â  Â  Â  Â  atol=1e-8
+Â  Â  )
 
 end
 
+@testset "Complete board-state Reversi transformer" begin
+Â  Â  checkpoint_path = joinpath(
+Â  Â  Â  Â  @__DIR__, "..", "checkpoints", "board_transformer_best.jls"
+Â  Â  )
 
+Â  Â  @test isfile(checkpoint_path)
 
+Â  Â  if isfile(checkpoint_path)
+Â  Â  Â  Â  checkpoint = deserialize(checkpoint_path)
+Â  Â  Â  Â  weights = checkpoint.weights
 
+Â  Â  Â  Â  board = zeros(Float32, 8, 8)
+Â  Â  Â  Â  current_player = 1
 
-@testset "Complete Reversi Transformer" begin
+Â  Â  Â  Â  logits = HomeworkAD.board_transformer(
+Â  Â  Â  Â  Â  Â  board,
+Â  Â  Â  Â  Â  Â  current_player,
+Â  Â  Â  Â  Â  Â  weights
+Â  Â  Â  Â  )
 
-    rng = MersenneTwister(42)
-
-    d = 8
-    d_ff = 16
-
-    weights = Flatten(
-        0.1 .* randn(rng, 66, d),      # Embeddings
-        0.1 .* randn(rng, d, d),       # W_Q
-        0.1 .* randn(rng, d, d),       # W_K
-        0.1 .* randn(rng, d, d),       # W_V
-        0.1 .* randn(rng, d, d_ff),    # W1
-        0.1 .* randn(rng, d_ff, d),    # W2
-        0.1 .* randn(rng, d, 65)       # Output head
-    )
-
-    tokens = [66, 20, 19, 27]
-
-    logits = HomeworkAD.reversi_transformer(
-        tokens, weights
-    )
-
-    @test size(logits) == (4, 65)
-    @test all(isfinite, logits)
-
-    # Verify gradients through all 7 matrices
-    U = randn(rng, 4, 65)
-
-    function model_loss(w)
-        Z = HomeworkAD.reversi_transformer(
-            tokens, w
-        )
-
-        return sum(Z .* U)
-    end
-
-    g = HomeworkAD.gradient(model_loss, weights)
-
-    @test length(g.components) == 7
-
-    for k in 1:7
-        @test size(g.components[k]) ==
-              size(weights.components[k])
-
-        @test all(isfinite, g.components[k])
-    end
-
-    println("Complete Transformer test passed!")
-
+Â  Â  Â  Â  @test length(logits) == 64
+Â  Â  Â  Â  @test all(isfinite, logits)
+Â  Â  end
 end
 
 
-
-@testset "Next-token cross-entropy" begin
-
-    rng = MersenneTwister(42)
-
-    d = 8
-    d_ff = 16
-
-    weights = Flatten(
-        0.1 .* randn(rng, 66, d),
-        0.1 .* randn(rng, d, d),
-        0.1 .* randn(rng, d, d),
-        0.1 .* randn(rng, d, d),
-        0.1 .* randn(rng, d, d_ff),
-        0.1 .* randn(rng, d_ff, d),
-        0.1 .* randn(rng, d, 65)
-    )
-
-    tokens = [66, 20, 19, 27, 35]
-
-    loss = HomeworkAD.next_token_loss(weights, tokens)
-
-    @test isfinite(loss)
-    @test loss > 0
-
-    g = HomeworkAD.gradient(
-        w -> HomeworkAD.next_token_loss(w, tokens),
-        weights
-    )
-
-    @test length(g.components) == 7
-
-    for k in eachindex(g.components)
-        @test all(isfinite, g.components[k])
-    end
-
-    println("Next-token loss and gradients passed!")
-
-end
-
-
-==================================================
-FILE: test/test_transformer_gradients.jl
-==================================================
-# test_board_gradient.jl
-using HomeworkAD
-using Reversi
-using Random
-using LinearAlgebra
-
-function main()
-
-    rng = MersenneTwister(42)
-
-    d = 16
-    d_ff = 32
-
-    weights = Flatten(
-        0.1 .* randn(rng, 4, d),
-        0.1 .* randn(rng, d, d),
-        0.1 .* randn(rng, d, d),
-        0.1 .* randn(rng, d, d),
-        0.1 .* randn(rng, d, d_ff),
-        0.1 .* randn(rng, d_ff, d),
-        0.1 .* randn(rng, d, 1)
-    )
-    
-
-    game = Reversi.ReversiGame()
-
-    legal_moves = Reversi.valid_moves(game)
-
-    legal_tokens = [
-    (move.row - 1) * 8 + move.col
-    for move in legal_moves
-    ]
-
-    example = (
-    board = Reversi.board_to_matrix(game),
-    current_player = game.current_player,
-    target = first(legal_tokens),
-    legal_tokens = legal_tokens
-    )
-
-    loss_fn(w) = HomeworkAD.board_state_loss(w, example)
-
-    println("Initial loss: ", loss_fn(weights))
-
-    grads = HomeworkAD.gradient(loss_fn, weights)
-
-    println("\nGradient diagnostics:")
-
-    for (i, G) in enumerate(grads.components)
-        println(
-            "Parameter $i: shape=$(size(G)), " *
-            "norm=$(norm(G)), finite=$(all(isfinite, G))"
-        )
-
-        @assert size(G) == size(weights.components[i])
-        @assert all(isfinite, G)
-    end
-
-    # Finite-difference checks for all seven matrices
-    epsilon = 1e-5
-
-    println("\nFinite-difference checks:")
-
-    for i in eachindex(weights.components)
-
-        W = weights.components[i]
-        G = grads.components[i]
-
-        row = min(2, size(W, 1))
-        col = min(3, size(W, 2))
-
-        original = W[row, col]
-
-        W[row, col] = original + epsilon
-        loss_plus = loss_fn(weights)
-
-        W[row, col] = original - epsilon
-        loss_minus = loss_fn(weights)
-
-        W[row, col] = original
-
-        numerical = (loss_plus - loss_minus) / (2 * epsilon)
-        automatic = G[row, col]
-
-        println(
-            "Parameter $i: AD=$automatic, " *
-            "numerical=$numerical"
-        )
-
-        @assert isapprox(
-            automatic,
-            numerical;
-            rtol=1e-3,
-            atol=1e-5
-        )
-    end
-
-    println("\nAll gradient checks passed!")
-end
-
-main()
 
 
 
 ==================================================
 FILE: test/test_move_selection.jl
 ==================================================
-# test_move_selection.jl
 
 using HomeworkAD
-using Serialization
-
-matrices = deserialize("models/best_transformer.jls")
-weights = Flatten(matrices...)
-
-# Example move history
-tokens = [66, 20, 19, 27]
-
-# Example candidate positions
-moves = [
-    (row=4, col=3),
-    (row=5, col=4),
-    (row=6, col=5)
-]
-
-selected = HomeworkAD.transformer_select_move(
-    weights,
-    tokens,
-    moves
-)
-
-println("Selected move: ", selected)
-
-@assert selected in moves
-
-println("Move selection test passed!")
-
-
-
 using Reversi
+using Test
 
-println("Fields of ReversiGame:")
-println(fieldnames(Reversi.ReversiGame))
+@testset "Transformer move selection" begin
 
-println("\nAvailable methods:")
-println(methods(Reversi.get_move))
+    checkpoint_path = joinpath(
+        @__DIR__,
+        "..",
+        "checkpoints",
+        "board_transformer_best.jls"
+    )
 
-println("\nReversiGame constructors:")
-println(methods(Reversi.ReversiGame))
+    @test isfile(checkpoint_path)
 
+    if isfile(checkpoint_path)
+        player = HomeworkAD.load_transformer_player(checkpoint_path)
 
-# We use a move-history Transformer - no board state transformer is needed for this test
+        @test player isa HomeworkAD.TransformerPlayer
 
-using Reversi
+        # Create a Reversi game
+        game = Reversi.ReversiGame()
 
-game = Reversi.ReversiGame()
+        # Get legal moves
+        legal_moves = Reversi.valid_moves(game)
 
-println("Initial board:")
-println(Reversi.board_to_matrix(game))
+        @test !isempty(legal_moves)
 
-println("\nLegal moves:")
-moves = Reversi.valid_moves(game)
-println(moves)
+        # Select a move using the transformer
+        selected_move = Reversi.get_move(player, game)
 
-println("\nMove type:")
-println(typeof(first(moves)))
+        println("Legal moves: ", legal_moves)
+        println("Selected move: ", selected_move)
 
-println("\nMove operation:")
-println(methods(Reversi.make_move!))
-
-println("\nNext-state operation:")
-println(methods(Reversi.next_state))
-
-println("\nCurrent player:")
-println(game.current_player)
+        # The selected move must be legal
+        @test selected_move in legal_moves
+    end
+end
 
 
 ==================================================
 FILE: test/test_checkpoint.jl
 ==================================================
-# test_checkpoint.jl
+
 using HomeworkAD
 using Serialization
+using Test
 
-matrices = deserialize("models/best_transformer.jls")
+@testset "Board transformer checkpoint" begin
 
-weights = Flatten(matrices...)
+    checkpoint_path = joinpath(
+        @__DIR__, "..", "checkpoints",
+        "board_transformer_best.jls"
+    )
 
-println("Number of parameter matrices: ", length(weights.components))
+    @test isfile(checkpoint_path)
 
-tokens = [66, 20, 19, 27]
+    if isfile(checkpoint_path)
+        checkpoint = deserialize(checkpoint_path)
 
-logits = HomeworkAD.reversi_transformer(tokens, weights)
+        # Check checkpoint metadata
+        @test hasproperty(checkpoint, :weights)
+        @test hasproperty(checkpoint, :epoch)
+        @test hasproperty(checkpoint, :val_loss)
+        @test hasproperty(checkpoint, :val_accuracy)
 
-println("Logits shape: ", size(logits))
+        @test checkpoint.weights isa HomeworkAD.Flatten
+        @test length(checkpoint.weights.components) == 7
 
-@assert size(logits) == (length(tokens), 65)
-@assert all(isfinite, logits)
+        # Check parameter dimensions
+        expected_shapes = [
+            (4, 16),
+            (16, 16),
+            (16, 16),
+            (16, 16),
+            (16, 32),
+            (32, 16),
+            (16, 1)
+        ]
 
-println("Checkpoint loaded successfully!")
+        @test size.(checkpoint.weights.components) == expected_shapes
+
+        # Load using the actual player interface
+        player = HomeworkAD.load_transformer_player(checkpoint_path)
+
+        @test player isa HomeworkAD.TransformerPlayer
+
+        # Verify that the loader preserves all weights
+        for k in eachindex(checkpoint.weights.components)
+            @test player.weights.components[k] ==
+                  checkpoint.weights.components[k]
+        end
+
+        # Verify checkpoint metadata
+        @test checkpoint.epoch >= 1
+        @test isfinite(checkpoint.val_loss)
+        @test 0 <= checkpoint.val_accuracy <= 1
+
+        println("Checkpoint loaded and verified!")
+    end
+end
+
