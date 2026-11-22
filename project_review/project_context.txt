@@ -236,6 +236,7 @@ uuid = "c0e46358-0271-460a-bb2d-0d7773e3ba08"
 version = "0.1.0"
 
 [deps]
+BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
 ComputationGraphExplorer = "c9fc7d07-15e8-4fd8-b152-23c2424d2de2"
 Downloads = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
@@ -244,6 +245,7 @@ SafeTensors = "eeda0dda-7046-4914-a807-2495fc7abb89"
 Serialization = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
 
 [compat]
+BenchmarkTools = "1.8.0"
 ComputationGraphExplorer = "0.2.1"
 Downloads = "1"
 Reversi = "0.10"
@@ -4368,5 +4370,205 @@ using Test
 
         println("Checkpoint loaded and verified!")
     end
+end
+
+
+==================================================
+FILE: test/test_board_gradients.jl
+==================================================
+using HomeworkAD
+using Reversi
+using Random
+using LinearAlgebra
+using Test
+
+@testset "Board transformer gradient" begin
+
+Â  Â  rng = MersenneTwister(42)
+
+Â  Â  d = 16
+Â  Â  d_ff = 32
+
+Â  Â  weights = HomeworkAD.Flatten(
+Â  Â  Â  Â  0.1 .* randn(rng, 4, d),
+Â  Â  Â  Â  0.1 .* randn(rng, d, d),
+Â  Â  Â  Â  0.1 .* randn(rng, d, d),
+Â  Â  Â  Â  0.1 .* randn(rng, d, d),
+Â  Â  Â  Â  0.1 .* randn(rng, d, d_ff),
+Â  Â  Â  Â  0.1 .* randn(rng, d_ff, d),
+Â  Â  Â  Â  0.1 .* randn(rng, d, 1)
+Â  Â  )
+
+Â  Â  game = Reversi.ReversiGame()
+Â  Â  legal_moves = Reversi.valid_moves(game)
+
+Â  Â  @test !isempty(legal_moves)
+
+Â  Â  legal_tokens = [
+Â  Â  Â  Â  (move.row - 1) * 8 + move.col
+Â  Â  Â  Â  for move in legal_moves
+Â  Â  ]
+
+Â  Â  example = (
+Â  Â  Â  Â  board = Reversi.board_to_matrix(game),
+Â  Â  Â  Â  current_player = game.current_player,
+Â  Â  Â  Â  target = first(legal_tokens),
+Â  Â  Â  Â  legal_tokens = legal_tokens
+Â  Â  )
+
+Â  Â  loss_fn(w) = HomeworkAD.board_state_loss(w, example)
+
+Â  Â  initial_loss = loss_fn(weights)
+
+Â  Â  @test isfinite(initial_loss)
+
+Â  Â  println("Initial loss: ", initial_loss)
+
+Â  Â  # Automatic differentiation
+Â  Â  grads = HomeworkAD.gradient(loss_fn, weights)
+
+Â  Â  @test length(grads.components) ==
+Â  Â  Â  Â  Â  length(weights.components)
+
+Â  Â  println("\nGradient diagnostics:")
+
+Â  Â  for (i, G) in enumerate(grads.components)
+
+Â  Â  Â  Â  println(
+Â  Â  Â  Â  Â  Â  "Parameter $i: " *
+Â  Â  Â  Â  Â  Â  "shape=$(size(G)), " *
+Â  Â  Â  Â  Â  Â  "norm=$(norm(G))"
+Â  Â  Â  Â  )
+
+Â  Â  Â  Â  @test size(G) == size(weights.components[i])
+Â  Â  Â  Â  @test all(isfinite, G)
+Â  Â  end
+
+Â  Â  # Numerical gradient verification
+Â  Â  epsilon = 1e-5
+
+Â  Â  println("\nFinite-difference checks:")
+
+Â  Â  for i in eachindex(weights.components)
+
+Â  Â  Â  Â  W = weights.components[i]
+Â  Â  Â  Â  G = grads.components[i]
+
+Â  Â  Â  Â  # Three representative parameter entries
+Â  Â  Â  Â  positions = unique([
+Â  Â  Â  Â  Â  Â  CartesianIndex(1, 1),
+Â  Â  Â  Â  Â  Â  CartesianIndex(
+Â  Â  Â  Â  Â  Â  Â  Â  cld(size(W, 1), 2),
+Â  Â  Â  Â  Â  Â  Â  Â  cld(size(W, 2), 2)
+Â  Â  Â  Â  Â  Â  ),
+Â  Â  Â  Â  Â  Â  CartesianIndex(size(W, 1), size(W, 2))
+Â  Â  Â  Â  ])
+
+Â  Â  Â  Â  for idx in positions
+
+Â  Â  Â  Â  Â  Â  original = W[idx]
+
+Â  Â  Â  Â  Â  Â  loss_plus, loss_minus = try
+Â  Â  Â  Â  Â  Â  Â  Â  W[idx] = original + epsilon
+Â  Â  Â  Â  Â  Â  Â  Â  lp = loss_fn(weights)
+
+Â  Â  Â  Â  Â  Â  Â  Â  W[idx] = original - epsilon
+Â  Â  Â  Â  Â  Â  Â  Â  lm = loss_fn(weights)
+
+Â  Â  Â  Â  Â  Â  Â  Â  (lp, lm)
+Â  Â  Â  Â  Â  Â  finally
+Â  Â  Â  Â  Â  Â  Â  Â  W[idx] = original
+Â  Â  Â  Â  Â  Â  end
+
+Â  Â  Â  Â  Â  Â  numerical =
+Â  Â  Â  Â  Â  Â  Â  Â  (loss_plus - loss_minus) / (2 * epsilon)
+
+Â  Â  Â  Â  Â  Â  automatic = G[idx]
+
+Â  Â  Â  Â  Â  Â  relative_error =
+Â  Â  Â  Â  Â  Â  Â  Â  abs(automatic - numerical) /
+Â  Â  Â  Â  Â  Â  Â  Â  max(
+Â  Â  Â  Â  Â  Â  Â  Â  Â  Â  abs(automatic),
+Â  Â  Â  Â  Â  Â  Â  Â  Â  Â  abs(numerical),
+Â  Â  Â  Â  Â  Â  Â  Â  Â  Â  1e-8
+Â  Â  Â  Â  Â  Â  Â  Â  )
+
+Â  Â  Â  Â  Â  Â  println(
+Â  Â  Â  Â  Â  Â  Â  Â  "Matrix $i, index $idx: " *
+Â  Â  Â  Â  Â  Â  Â  Â  "AD=$automatic, " *
+Â  Â  Â  Â  Â  Â  Â  Â  "FD=$numerical, " *
+Â  Â  Â  Â  Â  Â  Â  Â  "relative error=$relative_error"
+Â  Â  Â  Â  Â  Â  )
+
+Â  Â  Â  Â  Â  Â  @test isfinite(numerical)
+
+Â  Â  Â  Â  Â  Â  @test isapprox(
+Â  Â  Â  Â  Â  Â  Â  Â  automatic,
+Â  Â  Â  Â  Â  Â  Â  Â  numerical;
+Â  Â  Â  Â  Â  Â  Â  Â  rtol=1e-3,
+Â  Â  Â  Â  Â  Â  Â  Â  atol=1e-5
+Â  Â  Â  Â  Â  Â  )
+Â  Â  Â  Â  end
+Â  Â  end
+end
+#test_checkpoint.jlÂ 
+
+
+using HomeworkAD
+using Serialization
+using Test
+
+@testset "Board transformer checkpoint" begin
+
+Â  Â  checkpoint_path = joinpath(
+Â  Â  Â  Â  @__DIR__, "..", "checkpoints",
+Â  Â  Â  Â  "board_transformer_best.jls"
+Â  Â  )
+
+Â  Â  @test isfile(checkpoint_path)
+
+Â  Â  if isfile(checkpoint_path)
+Â  Â  Â  Â  checkpoint = deserialize(checkpoint_path)
+
+Â  Â  Â  Â  # Check checkpoint metadata
+Â  Â  Â  Â  @test hasproperty(checkpoint, :weights)
+Â  Â  Â  Â  @test hasproperty(checkpoint, :epoch)
+Â  Â  Â  Â  @test hasproperty(checkpoint, :val_loss)
+Â  Â  Â  Â  @test hasproperty(checkpoint, :val_accuracy)
+
+Â  Â  Â  Â  @test checkpoint.weights isa HomeworkAD.Flatten
+Â  Â  Â  Â  @test length(checkpoint.weights.components) == 7
+
+Â  Â  Â  Â  # Check parameter dimensions
+Â  Â  Â  Â  expected_shapes = [
+Â  Â  Â  Â  Â  Â  (4, 16),
+Â  Â  Â  Â  Â  Â  (16, 16),
+Â  Â  Â  Â  Â  Â  (16, 16),
+Â  Â  Â  Â  Â  Â  (16, 16),
+Â  Â  Â  Â  Â  Â  (16, 32),
+Â  Â  Â  Â  Â  Â  (32, 16),
+Â  Â  Â  Â  Â  Â  (16, 1)
+Â  Â  Â  Â  ]
+
+Â  Â  Â  Â  @test size.(checkpoint.weights.components) == expected_shapes
+
+Â  Â  Â  Â  # Load using the actual player interface
+Â  Â  Â  Â  player = HomeworkAD.load_transformer_player(checkpoint_path)
+
+Â  Â  Â  Â  @test player isa HomeworkAD.TransformerPlayer
+
+Â  Â  Â  Â  # Verify that the loader preserves all weights
+Â  Â  Â  Â  for k in eachindex(checkpoint.weights.components)
+Â  Â  Â  Â  Â  Â  @test player.weights.components[k] ==
+Â  Â  Â  Â  Â  Â  Â  Â  Â  checkpoint.weights.components[k]
+Â  Â  Â  Â  end
+
+Â  Â  Â  Â  # Verify checkpoint metadata
+Â  Â  Â  Â  @test checkpoint.epoch >= 1
+Â  Â  Â  Â  @test isfinite(checkpoint.val_loss)
+Â  Â  Â  Â  @test 0 <= checkpoint.val_accuracy <= 1
+
+Â  Â  Â  Â  println("Checkpoint loaded and verified!")
+Â  Â  end
 end
 

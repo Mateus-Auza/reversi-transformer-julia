@@ -36,7 +36,7 @@ try {
         "test/test_attention.jl",
         "test/test_move_selection.jl",
         "test/test_checkpoint.jl",
-        "test/test_board_gradient.jl"
+        "test/test_board_gradients.jl"
     )
 
     $context = Join-Path $review "project_context.txt"
@@ -156,6 +156,41 @@ try {
 }
 finally {
     Pop-Location
+}
+
+# ============================================================
+# TRANSFORMER PERFORMANCE EVALUATION
+# ============================================================
+
+Write-Host "Evaluating transformer performance..."
+
+$evaluationOutput = Join-Path $review "evaluation_results.txt"
+$evaluationStdout = Join-Path $review "evaluation_stdout.tmp"
+$evaluationStderr = Join-Path $review "evaluation_stderr.tmp"
+
+$evaluationProcess = Start-Process `
+    -FilePath "julia.exe" `
+    -ArgumentList @(
+        "--project=.",
+        "scripts/evaluate_transformer.jl"
+    ) `
+    -WorkingDirectory $root `
+    -RedirectStandardOutput $evaluationStdout `
+    -RedirectStandardError $evaluationStderr `
+    -Wait `
+    -PassThru `
+    -NoNewWindow
+
+Get-Content $evaluationStdout, $evaluationStderr |
+    Set-Content $evaluationOutput -Encoding utf8
+
+Remove-Item $evaluationStdout, $evaluationStderr -ErrorAction SilentlyContinue
+
+if ($evaluationProcess.ExitCode -ne 0) {
+    Write-Warning "Transformer evaluation failed. See evaluation_results.txt."
+}
+else {
+    Write-Host "Transformer evaluation completed successfully."
 }
 
 
