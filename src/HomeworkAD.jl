@@ -8,10 +8,10 @@ import LinearAlgebra
 
 # Solution from LabAD, useful to compare with our reverse solution in the tests
 include("forward.jl")
-
 include("flatten.jl")
 include("reverse_vectorized.jl")
 include("board_transformer.jl")
+
 include("positional_player.jl")
 
 # Our AI to be used in the championship
@@ -25,6 +25,7 @@ export Forward,
     gradient,
     gradient!,
     Player,
+    PositionalPlayer,
     load_positional_player,
     TransformerPlayer,
     load_transformer_player,

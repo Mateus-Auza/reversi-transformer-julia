@@ -33,6 +33,8 @@ include("test_wthor.jl")
 
 # For transformers, write your own tests !
 
+#include("test_transformer_player.jl")
+
 # Part 3
 
 # To test your second-order AD on neural networks, uncomment this tests
