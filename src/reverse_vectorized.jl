@@ -1,83 +1,103 @@
 # Copyright (c) 2025 Adeline Colson, Benoît Legat, and Sophie Lequeu
 # SPDX-License-Identifier: MIT
-# Reverse_vectorized.jl
+# PURPOSE
+# Implement reverse-mode automatic differentiation for scalar and
+# array-valued operations used in the Reversi Transformer.
+#
+# Expected context: included inside HomeworkAD, with CGE and
+# LinearAlgebra available and Flatten defined elsewhere.
 
-# Values a Node can Take
+# ============================================================
+# 1. SUPPORTED VALUES
+# ============================================================
+# A computation-graph node can hold a scalar, vector, matrix,
+# 3-dimensional tensor, or the adjoint of a Float64 matrix.
+# These are the numerical objects differentiated by this AD system.
 const Value = Union{
-    Float64,          # Number
-    Vector{Float64},  # vector
-    Matrix{Float64},  # Matrix
-    Array{Float64,3}, # 3-dim-tensor
-    LinearAlgebra.Adjoint{Float64,Matrix{Float64}}, # Matrix transpose
+    Float64,
+    Vector{Float64},
+    Matrix{Float64},
+    Array{Float64,3},
+    LinearAlgebra.Adjoint{Float64,Matrix{Float64}},
 }
 
-# Converts a value of the Node into a Float64.
-# Example: 3->3.0, [1,2,3]-> [1.0,2.0,3.0] ...
+# Convert user-provided numeric values into Float64-based values.
+# Broadcasting with a dot (.) converts every element of an array.
 CGE.convert_value(::Type{Value}, value::Number) = Float64(value)
 CGE.convert_value(::Type{Value}, value::AbstractVector) = Float64.(value)
 CGE.convert_value(::Type{Value}, value::AbstractMatrix) = Float64.(value)
 CGE.convert_value(::Type{Value}, value::AbstractArray{<:Number,3}) = Float64.(value)
 
-# Constructs what is Reversedata-> Where derivatives are stored
+# ============================================================
+# 2. NODE METADATA: WHERE GRADIENTS ARE ACCUMULATED
+# ============================================================
+# Each node stores its derivative (also called an adjoint).
+# T is the Julia type of that derivative, such as Float64 or Matrix{Float64}.
+# `mutable` is needed because backpropagation updates the derivative.
 mutable struct ReverseData{T}
     derivative::T
 end
 
-# Initialzes every Node as having a 0 derivative
-# This enables the pullback to fill those derivatives
+# New nodes start with zero accumulated derivative.
 function CGE.metadata(::Type{ReverseData{T}}, value) where {T}
     return ReverseData{T}(zero(value))
 end
 
-# Constructs the Node
+# A VectNode is a computation-graph node with ReverseData metadata.
 const VectNode{T} = CGE.Node{T,ReverseData{T}}
 
-# For each non_output Node-> assign 0. If it is an output Node, assign 1
+# At the beginning of backpropagation, seed the scalar output
+# with derivative 1 (dL/dL = 1); initialize other nodes to 0.
 function CGE.seed_metadata!(data::ReverseData, is_output::Bool)
     data.derivative = is_output ? one(data.derivative) : zero(data.derivative)
 end
 
-# Added by Mateus
-#--------------------------------
 
-# Pullback implementation
-
-# Ordinary Operations -> Scalar AD
-
-# Operations - copied from the scalar AD Practical Session and added VectNode intead of Node
-
-# Important: T stands for TYPE PARAMETER. We need to put it at the end because of Julia Syntax
-
+# ============================================================
+# 3. BASIC SCALAR PULLBACKS
+# ============================================================
+# A pullback propagates an output derivative to the inputs.
+# `f.metadata.derivative` is the upstream gradient dL/df.
+# `x.metadata.derivative` accumulates dL/dx.
+#
+# Addition: f = x + y => dL/dx += dL/df, dL/dy += dL/df.
 function CGE.pullback!(::typeof(+), f::VectNode{T}, args::VectNode{T}...) where {T}
     for arg in args
         arg.metadata.derivative += f.metadata.derivative
     end
 end
 
+# Subtraction: f = x - y. The derivative for y has a minus sign.
 function CGE.pullback!(::typeof(-), f::VectNode{T}, x::VectNode{T}, y::VectNode{T}) where {T}
     x.metadata.derivative += f.metadata.derivative
     y.metadata.derivative -= f.metadata.derivative
 end
 
+# Unary negation: f = -x.
 function CGE.pullback!(::typeof(-), f::VectNode{T}, x::VectNode{T}) where {T}
     x.metadata.derivative -= f.metadata.derivative
 end
 
+# Multiplication: f = x*y. Matrix-compatible adjoints implement
+# the matrix multiplication chain rule; scalar cases are analogous.
 function CGE.pullback!(::typeof(*),f::VectNode{T},x::VectNode{T},y::VectNode{T}) where {T}
     x.metadata.derivative += f.metadata.derivative * adjoint(y.value)
-    y.metadata.derivative += adjoint(x.value) * f.metadata.derivative # See this adjoint
+    y.metadata.derivative += adjoint(x.value) * f.metadata.derivative
 end
 
+# Power: f = x^y. This implementation propagates to x only.
 function CGE.pullback!(::typeof(^), f::VectNode{T}, x::VectNode{T}, y::VectNode{T}) where {T}
     x.metadata.derivative+= f.metadata.derivative*y.value*x.value^(y.value-1)
 end
 
+# Division: f = x/y. Propagate derivatives to x and y.
 function CGE.pullback!(::typeof(/), f::VectNode{T}, x::VectNode{T}, y::VectNode{T}) where {T}
     x.metadata.derivative += f.metadata.derivative*(1/y.value)
     y.metadata.derivative -= f.metadata.derivative*(x.value/(y.value^2))
 end
 
-# Functions
+# Activation and elementary-function derivatives.
+# tanh'(x) = 1 - tanh(x)^2.
 function CGE.pullback!(::typeof(tanh), f::VectNode{T}, x::VectNode{T}) where {T}
     x.metadata.derivative += f.metadata.derivative* (1-tanh(x.value)^2)
 end
@@ -90,67 +110,55 @@ function CGE.pullback!(::typeof(exp), f::VectNode{T}, x::VectNode{T}) where {T}
     x.metadata.derivative += f.metadata.derivative*(exp(x.value))
 end
 
-# --------------------------------------------
-# sum
-# --------------------------------------------
+# Sum: every input element contributes with derivative 1.
 function CGE.pullback!(::typeof(sum), f::VectNode{T}, x::VectNode{T}) where {T}
     x.metadata.derivative .+= f.metadata.derivative
 end
 
-# ------------------------------------------------------------
-# ReLU - Need to define here Relu - else not defined in Main
-# ------------------------------------------------------------
+# ============================================================
+# 4. NUMERICAL ACTIVATIONS
+# ============================================================
+# ReLU keeps positive values and replaces negative values with zero.
 relu(x) = max.(0, x)
 
-# -------------------------------------------------------------
-# Softmax - We first define Softmax - Else not defined in Main
-# -------------------------------------------------------------
+# Softmax maps a vector of logits into probabilities.
+# Subtracting maximum(x) improves numerical stability.
 function softmax(x::AbstractVector)
     ex = exp.(x .- maximum(x))
     return ex ./ sum(ex)
 end
 
 
-# Broadcast operations -> Tensor AD
-# --------------------------------------------
-# Helper: undo broadcasting
-# --------------------------------------------
+# ============================================================
+# 5. BROADCAST GRADIENT SHAPES
+# ============================================================
+# Broadcasting can repeat a scalar or a size-1 array dimension.
+# During the backward pass, repeated contributions must be SUMMED
+# so the resulting gradient matches the original input shape.
+#
+# Example: x is scalar, y is vector, z = x .* y.
+# Each z[j] depends on the same x, so dL/dx is the sum over j.
+#
+# Inputs:
+#   g : upstream gradient contributions before shape reduction
+#   x : original input value, whose shape we must recover
+function _sum_to_shape(g, x)
 
-# Helper function to correct the shape of the gradient when broadcasting is involved.
-function _sum_to_shape(g, x) # remember that g is formula of the x*, so some function of z.metadata.derivative and y 
 
-
-    # Case 1: x is a scalar
     if x isa Number
         return sum(g)
     end
 
-    # Example: x=2, y=[1,2,3] , z=x.*y , z.metadata.derivative= [2,4,-1]
-    # x.metadata.derivative += z.metadata.derivative .* y.value = [2,8,-3] 
-    # Dims are not good, so we need to sum([2,8,-3])=7
 
-
-    # Case 2: g and x have the same shape
     if size(g) == size(x)
         return g
     end
-    # Example: x=2, y=[1,2,3] , z=x.*y , z.metadata.derivative= [2,4,-1]
-    # y.metadata.derivative += z.metadata.derivative .* x.value = [4,8,-2] -> No need to do nothing
 
 
-    # Case 3: g and x have different shapes
-    # Step A: Count the dims
     nd_g = ndims(g)
     nd_x = ndims(x)
 
-    #padded_size = ntuple(
-    #    i -> i <= nd_g - nd_x ? 1 :
-    #         size(x, i - (nd_g - nd_x)),
-    #    nd_g
-    #)
 
-
-    # Step B: Construct the padded shape (an extended shape with the goal of comparing with another shape)
     function padded_dimension(i)
         if i <= nd_x
             return size(x, i)
@@ -158,40 +166,28 @@ function _sum_to_shape(g, x) # remember that g is formula of the x*, so some fun
             return 1
         end
     end
-    # Example: x=rand(2,3), g= rand(2,3,4)
-    # i=1-> 1<=2? size(x,1)=2
-    # i=2-> 2<=2? size(x,2)=3
-    # i=3-> 3>2? size(x,3)=1
     padded_size = ntuple(padded_dimension, nd_g)
 
-    # padded_size= (2,3,1)
 
-
-    # Step C: Find the dimensions to sum
     dims = Tuple(findall(
-    i -> padded_size[i] == 1 && size(g, i) != 1, # All dimensions where the padded size is 1 and the size of g is not 1
+    i -> padded_size[i] == 1 && size(g, i) != 1,
     1:nd_g
     ))
 
-    # Ex: dims= (3,)
 
-    # Step D: Sum and reshape
-
-    # Case 1: If no dims to sum, just reshape g to the size of x 
     if isempty(dims)
         return reshape(g, size(x))
     end
-    # Case 2: If there are dims to sum, sum g along those dims and reshape to the size of x
     return reshape(sum(g, dims=dims), size(x))
 end
 
 
-
-# Tensor AD operations
-# --------------------------------------------
-# + 
-# --------------------------------------------
-
+# ============================================================
+# 6. ELEMENTWISE / BROADCAST PULLBACKS
+# ============================================================
+# These are distinct from matrix multiplication: .* means elementwise
+# multiplication, and _sum_to_shape handles broadcast dimensions.
+# For z = x .+ y, each input receives the upstream gradient.
 function CGE._broadcast_pullback!(::typeof(+), f::CGE.Node{T,ReverseData{T}}) where {T}
     x, y = f.args
 
@@ -203,10 +199,7 @@ function CGE._broadcast_pullback!(::typeof(+), f::CGE.Node{T,ReverseData{T}}) wh
 end
 
 
-# --------------------------------------------
-# -
-# --------------------------------------------
-
+# Elementwise subtraction: x receives +gradient; y receives -gradient.
 function CGE._broadcast_pullback!(::typeof(-), f::CGE.Node{T,ReverseData{T}}) where {T}
     x, y = f.args
 
@@ -218,10 +211,7 @@ function CGE._broadcast_pullback!(::typeof(-), f::CGE.Node{T,ReverseData{T}}) wh
 end
 
 
-# --------------------------------------------
-# *
-# --------------------------------------------
-
+# Elementwise product: dz/dx = y and dz/dy = x.
 function CGE._broadcast_pullback!(::typeof(*), f::VectNode{T}) where {T}
     x, y = f.args
 
@@ -239,10 +229,7 @@ function CGE._broadcast_pullback!(::typeof(*), f::VectNode{T}) where {T}
 end
 
 
-# --------------------------------------------
-# /
-# --------------------------------------------
-
+# Elementwise division: dz/dx = 1/y; dz/dy = -x/y^2.
 function CGE._broadcast_pullback!(::typeof(/), f::VectNode{T}) where {T}
     x, y = f.args
 
@@ -260,10 +247,7 @@ function CGE._broadcast_pullback!(::typeof(/), f::VectNode{T}) where {T}
 end
 
 
-# --------------------------------------------
-# ^
-# --------------------------------------------
-
+# Elementwise powers: propagate derivative to the base x.
 function CGE._broadcast_pullback!(::typeof(^),f::VectNode{T}) where {T}
 
     x, y = f.args
@@ -277,10 +261,7 @@ function CGE._broadcast_pullback!(::typeof(^),f::VectNode{T}) where {T}
 end
 
 
-# --------------------------------------------
-# tanh
-# --------------------------------------------
-
+# Elementwise tanh activation.
 function CGE._broadcast_pullback!(::typeof(tanh), f::VectNode{T}) where {T}
     x = f.args[1]
 
@@ -293,10 +274,7 @@ function CGE._broadcast_pullback!(::typeof(tanh), f::VectNode{T}) where {T}
 end
 
 
-# --------------------------------------------
-# exp
-# --------------------------------------------
-
+# Elementwise exponential: derivative is exp(x).
 function CGE._broadcast_pullback!(::typeof(exp), f::VectNode{T}) where {T}
     x = f.args[1]
 
@@ -308,10 +286,7 @@ function CGE._broadcast_pullback!(::typeof(exp), f::VectNode{T}) where {T}
 end
 
 
-# --------------------------------------------
-# log
-# --------------------------------------------
-
+# Elementwise logarithm: derivative is 1/x.
 function CGE._broadcast_pullback!(::typeof(log), f::VectNode{T}) where {T}
     x = f.args[1]
 
@@ -323,10 +298,7 @@ function CGE._broadcast_pullback!(::typeof(log), f::VectNode{T}) where {T}
 end
 
 
-# --------------------------------------------
-# sqrt
-# --------------------------------------------
-
+# Elementwise square root: derivative is 1/(2*sqrt(x)).
 function CGE._broadcast_pullback!(::typeof(sqrt), f::VectNode{T}) where {T}
     x = f.args[1]
 
@@ -338,9 +310,6 @@ function CGE._broadcast_pullback!(::typeof(sqrt), f::VectNode{T}) where {T}
         )
 end
 
-#---------------------------------------------
-# Sum - For the softmax - (we have sums of vectors)
-#---------------------------------------------
 function CGE.pullback!(
     ::typeof(sum),
     f::VectNode{T},
@@ -355,10 +324,6 @@ function CGE.pullback!(
     return f
 end
 
-
-#---------------------------------------------
-# Maximum - For the Softmax (We have maximums)
-#---------------------------------------------
 
 function CGE.pullback!(
     ::typeof(maximum),
@@ -378,10 +343,6 @@ function CGE.pullback!(
 end
 
 
-# --------------------------------------------
-# ReLU
-# --------------------------------------------
-
 function CGE.pullback!(
     ::Val{:broadcast_relu},
     z::VectNode{T},
@@ -392,9 +353,6 @@ function CGE.pullback!(
     return z
 end
 
-# -----------------------------------------------
-# Softmax
-# ------------------------------------------------
 function CGE.pullback!(
     ::Val{:softmax},
     z::VectNode{T},
@@ -407,11 +365,6 @@ function CGE.pullback!(
     return z
 end
 
-# Exercice 2
-
-# ============================================================
-# Adjoint (matrix transpose) — reverse-mode pullback
-# ============================================================
 
 function CGE.pullback!(
     ::typeof(LinearAlgebra.adjoint),
@@ -426,11 +379,12 @@ function CGE.pullback!(
 end
 
 
-
 # ============================================================
-# Row-wise softmax: numerical computation
+# 9. ROW-WISE SOFTMAX (USED BY SELF-ATTENTION)
 # ============================================================
-
+# Apply softmax independently to each matrix row.
+# For attention scores (64 x 64), each row becomes a probability
+# distribution over the 64 board positions.
 function softmax_rows(x)
     z = x .- maximum(x; dims=2)
     e = exp.(z)
@@ -454,11 +408,8 @@ function CGE.pullback!(
 end
 
 
-
-# ============================================================
-# Row-wise softmax: graph operation
-# ============================================================
-
+# Graph-aware softmax: compute the numerical result and create
+# a new node recording the operation and its input dependency.
 function softmax_rows(x::VectNode{T}) where {T}
     value = softmax_rows(x.value)
 
@@ -470,11 +421,6 @@ function softmax_rows(x::VectNode{T}) where {T}
     )
 end
 
-
-
-# ============================================================
-# Row-wise softmax: reverse-mode pullback
-# ============================================================
 
 function CGE.pullback!(
     ::Val{:softmax_rows},
@@ -494,18 +440,32 @@ function CGE.pullback!(
 end
 
 
-#--------------------------------------------
+# ============================================================
+# 10. PUBLIC GRADIENT INTERFACE
+# ============================================================
+# f : scalar-valued loss function
+# x : Flatten collection of model parameters
+# g : preallocated Flatten collection where gradients are written
+#
+# 1. Wrap every parameter component in a computation-graph node.
+# 2. Evaluate the loss and build its computation graph.
+# 3. Run reverse-mode AD through CGE.backward!.
+# 4. Copy each parameter's derivative into the output g.
+#
+# This computes gradients; it does NOT perform an Adam update.
 function gradient!(f, g::Flatten, x::Flatten, ::Type{T} = Value) where {T}
-    x_nodes = Flatten(VectNode{T}.(x.components)) # Flatten Nodes - they could be any dimension
+    x_nodes = Flatten(VectNode{T}.(x.components))
     
     expr = f(x_nodes)
 
-    CGE.backward!(expr) # Evaluate the Nodes using the pullback!
+    CGE.backward!(expr)
 
     for i in eachindex(x.components)
-        g.components[i] .= x_nodes.components[i].metadata.derivative # Copy the derivatives into each nodes onto g
+        g.components[i] .= x_nodes.components[i].metadata.derivative
     end
     return g
 end
 
+# Convenience wrapper: allocate a zero gradient container, then
+# call gradient! to fill it.
 gradient(f, x, ::Type{T} = Value) where {T} = gradient!(f, zero(x), x, T)
