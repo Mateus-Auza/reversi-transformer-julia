@@ -163,8 +163,9 @@ function game_to_examples(record)
         #
         # deepcopy ensures the stored example is independent
         # of later modifications to the game state.
-        board = deepcopy(Reversi.board_to_matrix(game))
-
+        board = deepcopy(
+            Reversi.board_to_matrix(game; flip_for_current=true)
+            )
         # Identify the player who must make the next move.
         current_player = game.current_player
 

@@ -21,7 +21,10 @@ function Reversi.get_move(
     moves = Reversi.valid_moves(game)
     isempty(moves) && return nothing
 
-    board = Reversi.board_to_matrix(game)
+    board = Reversi.board_to_matrix(
+    game;
+    flip_for_current=false
+    )
     current_player = game.current_player
 
     logits = board_transformer(
@@ -40,6 +43,23 @@ function Reversi.get_move(
     best_index = argmax(scores[legal_tokens])
 
     return moves[best_index]
+end
+
+
+function TransformerPlayer()
+    checkpoint_path = normpath(
+        joinpath(
+            @__DIR__,
+            "..",
+            "checkpoints",
+            "board_transformer_full_best.jls"
+        )
+    )
+
+    isfile(checkpoint_path) ||
+        error("Transformer checkpoint not found: $checkpoint_path")
+
+    return load_transformer_player(checkpoint_path)
 end
 
 # Tournament-facing player

@@ -32,7 +32,10 @@ using Test
     ]
 
     example = (
-        board = Reversi.board_to_matrix(game),
+        board = Reversi.board_to_matrix(
+            game;
+            flip_for_current=true
+        ),
         current_player = game.current_player,
         target = first(legal_tokens),
         legal_tokens = legal_tokens

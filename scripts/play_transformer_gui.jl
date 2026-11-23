@@ -97,14 +97,22 @@ function ai_turn!()
 end
 
 function state()
-    board = Reversi.board_to_matrix(GAME[])
+
+    # Absolute encoding for the GUI:
+    #  1 = Black
+    # -1 = White
+    #  0 = Empty
+    board = Reversi.board_to_matrix(
+        GAME[];
+        flip_for_current=false
+    )
 
     legal = if !is_finished() &&
                GAME[].current_player == HUMAN_COLOR[]
         [[m.row, m.col] for m in available_moves()]
-    else
-        Vector{Int}[]
-    end
+        else
+            Vector{Int}[]
+        end
 
     black = count(
         x -> x == Reversi.BLACK,
@@ -115,6 +123,8 @@ function state()
         x -> x == Reversi.WHITE,
         Iterators.flatten(board)
     )
+
+    # Keep the remaining code of your state() function unchanged.
 
     finished = is_finished()
 
