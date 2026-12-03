@@ -5,6 +5,7 @@ module HomeworkAD
 
 import ComputationGraphExplorer as CGE
 import LinearAlgebra
+import Reversi
 
 # Solution from LabAD, useful to compare with our reverse solution in the tests
 include("forward.jl")

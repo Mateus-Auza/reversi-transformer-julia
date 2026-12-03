@@ -163,53 +163,32 @@ end
 
 function board_features(board, current_player)
 
-    X = zeros(Float64, 64, 4)
-
-    # Check board dimensions
-    if board isa AbstractMatrix
+    # Convert the board into a row-major vector.
+    pieces = if board isa AbstractMatrix
         @assert size(board) == (8, 8)
+        vec(permutedims(board))
     else
         @assert length(board) == 8
         @assert all(length(row) == 8 for row in board)
+        vcat(board...)
     end
 
-    # Convert current player into a numeric value.
-    player_value = Float64(current_player)
+    @assert current_player in (
+        Reversi.BLACK,
+        Reversi.WHITE
+    )
 
-    @assert player_value == 1.0 ||
-            player_value == -1.0
+    @assert all(
+        p -> p in (Reversi.EMPTY, Reversi.BLACK, Reversi.WHITE),
+        pieces
+    )
 
-    for row in 1:8
-        for col in 1:8
-
-            idx = (row - 1) * 8 + col
-
-            # Supports either a Julia matrix or
-            # a vector of row vectors.
-            piece = if board isa AbstractMatrix
-                board[row, col]
-            else
-                board[row][col]
-            end
-
-            if piece == 0
-                X[idx, 1] = 1.0
-
-            elseif piece == 1
-                X[idx, 2] = 1.0
-
-            elseif piece == -1
-                X[idx, 3] = 1.0
-
-            else
-                error("Unexpected board value: $piece")
-            end
-
-            X[idx, 4] = player_value
-        end
-    end
-
-    return X
+    return hcat(
+        Float64.(pieces .== Reversi.EMPTY),
+        Float64.(pieces .== Reversi.BLACK),
+        Float64.(pieces .== Reversi.WHITE),
+        fill(Float64(current_player), 64)
+    )
 end
 
 
@@ -269,30 +248,17 @@ function board_transformer(
     current_player,
     w::Flatten
 )
-
     @assert length(w.components) == 7
 
-    W_embed = w.components[1]
-    W_Q     = w.components[2]
-    W_K     = w.components[3]
-    W_V     = w.components[4]
-    W1      = w.components[5]
-    W2      = w.components[6]
-    W_out   = w.components[7]
+    W_embed, W_Q, W_K, W_V, W1, W2, W_out =
+        w.components
 
-    # Board embedding
-    X = embed_board(
-        board,
-        current_player,
-        W_embed
-    )
+    X = embed_board(board, current_player, W_embed)
 
-    # Transformer block
     H = board_transformer_block(
         X, W_Q, W_K, W_V, W1, W2
     )
 
-    # Output: 64 x 1
     return H * W_out
 end
 
@@ -401,23 +367,13 @@ function board_select_move(
     weights::Flatten,
     legal_moves
 )
-
     isempty(legal_moves) && return nothing
 
-    logits = board_transformer(
-        board,
-        current_player,
-        weights
+    scores = vec(
+        board_transformer(board, current_player, weights)
     )
 
-    scores = vec(_node_value(logits))
+    legal_tokens = position_to_token.(legal_moves)
 
-    legal_tokens = [
-        position_to_token(move)
-        for move in legal_moves
-    ]
-
-    best_index = argmax(scores[legal_tokens])
-
-    return legal_moves[best_index]
+    return legal_moves[argmax(scores[legal_tokens])]
 end

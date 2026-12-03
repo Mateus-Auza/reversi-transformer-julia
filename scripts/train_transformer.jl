@@ -110,7 +110,7 @@ function main()
 
     weights = Flatten(
         0.1 .* randn(rng, 4, d),       # Input embedding
-        0.1 .* randn(rng, d, d),       # Query projection W_Q
+        0.1 .* randn(rng,4, d, d),       # Query projection W_Q
         0.1 .* randn(rng, d, d),       # Key projection W_K
         0.1 .* randn(rng, d, d),       # Value projection W_V
         0.1 .* randn(rng, d, d_ff),    # FFN expansion

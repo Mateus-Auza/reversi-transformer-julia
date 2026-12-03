@@ -1,219 +1,59 @@
-"""
-using HomeworkAD
-using Reversi
-using Random
-using Printf
-
-# --------------------------------------------------
-# Random legal-move baseline
-# --------------------------------------------------
-
-if !isdefined(@__MODULE__, :RandomLegalPlayer)
-    struct RandomLegalPlayer <: Reversi.Player end
-end
-
-function Reversi.get_move(
-    ::RandomLegalPlayer,
-    game::Reversi.ReversiGame
-)
-    moves = Reversi.valid_moves(game)
-    isempty(moves) && return nothing
-    return rand(moves)
-end
-
-# --------------------------------------------------
-# Evaluate against one opponent
-# --------------------------------------------------
-
-function evaluate_opponent(
-    transformer,
-    opponent,
-    opponent_name;
-    n_games=100
-)
-    wins = 0
-    draws = 0
-    losses = 0
-
-    black_wins = 0
-    white_wins = 0
-
-    println("\nEvaluating against: ", opponent_name)
-
-    for i in 1:n_games
-        transformer_is_black = isodd(i)
-
-        if transformer_is_black
-            winner = Reversi.play_game(
-                transformer,
-                opponent;
-                verbose=false
-            )
-            transformer_color = Reversi.BLACK
-        else
-            winner = Reversi.play_game(
-                opponent,
-                transformer;
-                verbose=false
-            )
-            transformer_color = Reversi.WHITE
-        end
-
-        if winner == Reversi.EMPTY
-            draws += 1
-        elseif winner == transformer_color
-            wins += 1
-
-            if transformer_is_black
-                black_wins += 1
-            else
-                white_wins += 1
-            end
-        else
-            losses += 1
-        end
-
-        if i % 20 == 0
-            @printf("Completed %d/%d games\n", i, n_games)
-        end
-    end
-
-    win_rate = 100 * wins / n_games
-    score_rate = 100 * (wins + 0.5 * draws) / n_games
-
-    println("\n===== ", opponent_name, " =====")
-    println("Wins: ", wins)
-    println("Draws: ", draws)
-    println("Losses: ", losses)
-
-    @printf("Win rate: %.2f%%\n", win_rate)
-    @printf("Score rate: %.2f%%\n", score_rate)
-
-    n_black = cld(n_games, 2)
-    n_white = fld(n_games, 2)
-
-    @printf(
-        "Win rate as Black: %.2f%%\n",
-        100 * black_wins / n_black
-    )
-
-    if n_white > 0
-        @printf(
-            "Win rate as White: %.2f%%\n",
-            100 * white_wins / n_white
-        )
-    end
-
-    return (
-        opponent=opponent_name,
-        wins=wins,
-        draws=draws,
-        losses=losses,
-        win_rate=win_rate,
-        score_rate=score_rate
-    )
-end
-
-# --------------------------------------------------
-# Main evaluation
-# --------------------------------------------------
-
-function main()
-    transformer = HomeworkAD.load_transformer_player(
-        "checkpoints/board_transformer_full_best.jls"
-    )
-
-    opponents = [
-        ("Random", RandomLegalPlayer()),
-        ("Greedy", Reversi.GreedyPlayer()),
-        ("Corner", Reversi.CornerPlayer()),
-        ("Heuristic", Reversi.HeuristicPlayer())
-    ]
-
-    results = []
-
-    for (name, opponent) in opponents
-        result = evaluate_opponent(
-            transformer,
-            opponent,
-            name;
-            n_games=100
-        )
-        push!(results, result)
-    end
-
-    println("\n========== FINAL SUMMARY ==========")
-
-    @printf(
-        "%-12s %6s %6s %6s %10s\n",
-        "Opponent", "Wins", "Draws", "Losses", "Win rate"
-    )
-
-    for r in results
-        @printf(
-            "%-12s %6d %6d %6d %9.2f%%\n",
-            r.opponent,
-            r.wins,
-            r.draws,
-            r.losses,
-            r.win_rate
-        )
-    end
-
-    return results
-end
-
-results = main()
-"""
-
+# ============================================================
+# EVALUATE_TRANSFORMER.JL
+# ============================================================
+# Evaluate the playing strength of the trained Transformer
+# against baseline Reversi players using randomized openings
+# and paired color assignments.
+#
+# Inference only: no gradient computation or weight updates.
+# ============================================================
 
 using HomeworkAD
 using Reversi
 using Random
 using Printf
-using Statistics
+
 
 # ============================================================
 # 1. Generate a randomized opening position
 # ============================================================
+# Randomized openings introduce diversity and prevent
+# deterministic players from repeatedly playing identical games.
 
 function random_opening(rng; n_moves=8)
+
+    # Initialize the standard Reversi board.
     game = Reversi.ReversiGame()
 
     for _ in 1:n_moves
+
         moves = Reversi.valid_moves(game)
 
-        # For short openings, passes are unusual.
-        # Stop if no legal move is available.
+        # Stop opening generation if no legal move is available.
         isempty(moves) && break
 
+        # Select a random legal move using the supplied RNG.
         move = rand(rng, moves)
+
+        # Update the game state in place and verify move success.
         @assert Reversi.make_move!(game, move)
     end
 
     return game
 end
 
-# ============================================================
-# 2. Determine the winner of a finished game
-# ============================================================
 
-function game_winner(game)
-    black_count = count_ones(game.black)
-    white_count = count_ones(game.white)
-
-    if black_count > white_count
-        return Reversi.BLACK
-    elseif white_count > black_count
-        return Reversi.WHITE
-    else
-        return Reversi.EMPTY
-    end
-end
 
 # ============================================================
-# 3. Evaluate Transformer against one opponent
+# 2. Evaluate the Transformer against one opponent
 # ============================================================
+# Paired experimental design:
+# For each randomized opening, play two games:
+#   - Transformer as Black, opponent as White.
+#   - Transformer as White, opponent as Black.
+#
+# This controls for opening and color-specific advantages.
+# Total number of games = 2 * n_openings.
 
 function evaluate_opponent(
     transformer,
@@ -223,12 +63,17 @@ function evaluate_opponent(
     n_opening_moves=8,
     seed=42
 )
+
+    # Reproducible opening generation across opponents.
+    # This does not necessarily control opponent randomness.
     rng = MersenneTwister(seed)
 
+    # Overall outcomes from the Transformer's perspective.
     wins = 0
     draws = 0
     losses = 0
 
+    # Color-specific outcomes.
     black_wins = 0
     white_wins = 0
     black_draws = 0
@@ -236,39 +81,66 @@ function evaluate_opponent(
 
     println("\nEvaluating against: ", name)
 
+
+    # --------------------------------------------------------
+    # 3.1. Generate openings and play paired games
+    # --------------------------------------------------------
+
     for i in 1:n_openings
 
-        # Generate one starting position
+        # Generate one randomized starting configuration.
         opening = random_opening(
             rng;
             n_moves=n_opening_moves
         )
 
-        # Play from this opening with both color assignments
+        # Play two games with swapped color assignments.
         for transformer_is_black in (true, false)
 
+            # Preserve the original opening because game_loop!
+            # modifies the game state in place.
             game = deepcopy(opening)
 
+            # Map each color to its corresponding player.
+            # Both players belong to the Reversi.Player hierarchy.
             players = if transformer_is_black
+
                 Dict{Int64, Reversi.Player}(
                     Reversi.BLACK => transformer,
                     Reversi.WHITE => opponent
                 )
+
             else
+
                 Dict{Int64, Reversi.Player}(
                     Reversi.BLACK => opponent,
                     Reversi.WHITE => transformer
                 )
+
             end
 
-            finished = Reversi.game_loop!(game, players)
+            # Play the complete game from the randomized opening.
+            #
+            # Through multiple dispatch, Reversi.get_move()
+            # automatically calls the appropriate strategy:
+            #   - Transformer: learned logits + greedy argmax.
+            #   - Opponent: corresponding baseline strategy.
+            Reversi.game_loop!(game, players)
 
-            winner = game_winner(finished)
-
+            # Determine the winning color.
+            winner = Reversi.game_winner(game)
+            # Identify the color assigned to the Transformer.
             transformer_color = transformer_is_black ?
                 Reversi.BLACK : Reversi.WHITE
 
+
+            # ------------------------------------------------
+            # 3.2. Record the game outcome
+            # ------------------------------------------------
+            # Update overall and color-specific counters.
+
             if winner == Reversi.EMPTY
+
                 draws += 1
 
                 if transformer_is_black
@@ -278,6 +150,7 @@ function evaluate_opponent(
                 end
 
             elseif winner == transformer_color
+
                 wins += 1
 
                 if transformer_is_black
@@ -287,10 +160,13 @@ function evaluate_opponent(
                 end
 
             else
+
                 losses += 1
+
             end
         end
 
+        # Display progress every 10 completed openings.
         if i % 10 == 0
             @printf(
                 "Completed %d/%d openings\n",
@@ -300,11 +176,23 @@ function evaluate_opponent(
         end
     end
 
+
+    # --------------------------------------------------------
+    # 3.3. Compute evaluation metrics
+    # --------------------------------------------------------
+
     n_games = 2 * n_openings
 
+    # Win rate: proportion of games won.
     win_rate = 100 * wins / n_games
+
+    # Score rate: win = 1, draw = 0.5, loss = 0.
+    # A score above 50% indicates better aggregate performance
+    # than the opponent under this scoring system.
     score_rate = 100 * (wins + 0.5 * draws) / n_games
 
+    # Each color is played exactly once per opening.
+    # Therefore, the denominator is n_openings.
     black_score = 100 * (
         black_wins + 0.5 * black_draws
     ) / n_openings
@@ -312,6 +200,13 @@ function evaluate_opponent(
     white_score = 100 * (
         white_wins + 0.5 * white_draws
     ) / n_openings
+
+    # Overall score = (black_score + white_score) / 2.
+
+
+    # --------------------------------------------------------
+    # 3.4. Display evaluation results
+    # --------------------------------------------------------
 
     println("\n===== ", name, " =====")
 
@@ -326,6 +221,8 @@ function evaluate_opponent(
     @printf("Score as Black: %.2f%%\n", black_score)
     @printf("Score as White: %.2f%%\n", white_score)
 
+
+    # Return a NamedTuple for aggregation in main().
     return (
         opponent=name,
         wins=wins,
@@ -338,14 +235,42 @@ function evaluate_opponent(
     )
 end
 
+
 # ============================================================
 # 4. Main evaluation
 # ============================================================
 
 function main()
+
+    # --------------------------------------------------------
+    # 4.1. Load the trained Transformer
+    # --------------------------------------------------------
+    # Deserialize the checkpoint and construct a
+    # TransformerPlayer containing the trained weights.
+
     transformer = HomeworkAD.load_transformer_player(
         "checkpoints/board_transformer_full_best.jls"
     )
+
+
+    # --------------------------------------------------------
+    # 4.2. Define baseline opponents
+    # --------------------------------------------------------
+    # Each tuple contains:
+    # (opponent name, player object, number of openings).
+    #
+    # Random:    random legal move.
+    # Greedy:    maximize immediate piece gain.
+    # Corner:    prioritize corner positions.
+    # Heuristic: handcrafted evaluation strategy.
+    # Mobility:  prioritize available legal moves.
+    # Minimax-3: game-tree search with depth 3.
+    # MCTS-100:  Monte Carlo Tree Search with 100 iterations.
+    #
+    # Fewer openings are used for search-based opponents
+    # to limit computational cost.
+    #
+    # Total evaluation: 5 * 100 + 2 * 20 = 540 games.
 
     opponents = [
         ("Random", Reversi.RandomPlayer(), 50),
@@ -359,8 +284,15 @@ function main()
 
     results = []
 
+
+    # --------------------------------------------------------
+    # 4.3. Evaluate against all opponents
+    # --------------------------------------------------------
+
     for (name, opponent, n_openings) in opponents
 
+        # The same seed ensures comparable opening sequences
+        # across opponents.
         result = evaluate_opponent(
             transformer,
             opponent,
@@ -373,6 +305,13 @@ function main()
         push!(results, result)
     end
 
+
+    # --------------------------------------------------------
+    # 4.4. Display the final comparison table
+    # --------------------------------------------------------
+    # Report score rates rather than win rates in the summary
+    # to account for draws.
+
     println("\n================ FINAL SUMMARY ================")
 
     @printf(
@@ -382,6 +321,7 @@ function main()
     )
 
     for r in results
+
         @printf(
             "%-12s %5d %5d %5d %8.1f %8.1f %8.1f\n",
             r.opponent,
@@ -397,6 +337,9 @@ function main()
     return results
 end
 
+
+# ============================================================
+# 5. Execute the evaluation
+# ============================================================
+
 results = main()
-
-
