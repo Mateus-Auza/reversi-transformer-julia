@@ -13,8 +13,6 @@ include("flatten.jl")
 include("reverse_vectorized.jl")
 include("board_transformer.jl")
 
-include("positional_player.jl")
-
 # Our AI to be used in the championship
 include("reversi.jl")
 include("wthor.jl")
