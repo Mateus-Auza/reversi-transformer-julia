@@ -188,14 +188,9 @@ end
 """
 Benchmarking Vectorized Automatic Differentiation
 
-We benchmarked the computational performance of our custom vectorized reverse-mode automatic differentiation implementation using a representative validation position and the trained Transformer architecture.
+Increasing the number of Transformer parameters by a factor of 15 did not substantially change the relative computational cost of gradient computation. 
 
-The median execution time for the forward loss evaluation was 0.131 ms, compared with 0.368 ms for the complete gradient computation, corresponding to a slowdown factor of approximately 2.82.
+The gradient-to-forward ratio remained approximately constant at 2.8 across all tested dimensions.
 
-The gradient computation allocated 1.218 MiB across 651 allocations, compared with 0.275 MiB and 78 allocations for the forward evaluation.
-
-These results indicate that the custom AD implementation introduces a moderate computational overhead for the considered architecture. The additional cost arises from constructing the computation graph, storing intermediate quantities, propagating derivatives through the network, and copying the resulting gradients.
-
-Although the measured performance is encouraging, these results concern a relatively small Transformer and do not establish scalability to larger architectures or comparative efficiency against established AD frameworks.
-
+This is consistent with the theoretical computational properties of reverse-mode automatic differentiation for scalar-valued loss functions.
 """

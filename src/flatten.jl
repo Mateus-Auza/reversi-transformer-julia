@@ -1,44 +1,26 @@
+
 # Copyright (c) 2025 Adeline Colson, Benoît Legat, and Sophie Lequeu
 # SPDX-License-Identifier: MIT
 
+# ============================================================
+# 1. Flatten structure and constructors
+# ============================================================
+
 """
-    struct Flatten{A}
-        components::Vector{A}
-    end
+    Flatten(components...)
 
-Lazily represent the vector obtained by concatenating the vectorization of the arrays.
-That is, it represents `reduce(vcat, vec.(components))`.
+Lazily represent multiple arrays as a single vector, equivalent to
+`reduce(vcat, vec.(components))`, without copying their elements.
 
-## Examples
+The original arrays retain their shapes and storage.
 
-The following lazily represents the concatenation of the vectorization of two
-matrices:
-```julia
-julia> f = Flatten(ones(2, 3), zeros(1, 2))
-Flatten{Matrix{Float64}}([[1.0 1.0 1.0; 1.0 1.0 1.0], [0.0 0.0]])
+Example:
+    W = [1 3; 2 4]
+    b = [5, 6]
+    f = Flatten(W, b)
 
-julia> collect(f)
-8-element Vector{Float64}:
- 1.0
- 1.0
- 1.0
- 1.0
- 1.0
- 1.0
- 0.0
- 0.0
-
-julia> reduce(vcat, vec.(f.components))
-8-element Vector{Float64}:
- 1.0
- 1.0
- 1.0
- 1.0
- 1.0
- 1.0
- 0.0
- 0.0
-```
+    collect(f)  # [1, 2, 3, 4, 5, 6]
+    f[5] = 100  # Also modifies b[1]
 """
 struct Flatten{A}
     components::Vector{A}
@@ -46,88 +28,153 @@ struct Flatten{A}
     function Flatten{A}(components::Vector) where {A}
         return new{A}(components)
     end
-
-    function Flatten(components::Vector)
-        # `Flatten([ones(2, 2), zeros(2)])` would give a `Flatten{Array{Float64}}`.
-        # `Array{Float64}` is abstract so it's going to cause dynamic dispatch
-        # every time it is accessed. We should use the small union `VecOrMat{Float64}`
-        # as Julia handles it much more efficiently, see https://julialang.org/blog/2018/08/union-splitting/
-        A = Union{unique(typeof.(components))...}
-        return Flatten{A}(components)
-    end
 end
-# If we make a `Flatten` with only one argument and this argument is a vector,
-# then we would expect `Flatten(args...)` to be called but it's rather
-# `Flatten(::Vector)` that will be called. This additional method below fixes
-# this.
+
+# 2. Automatically determine the component type.
+function Flatten(components::Vector)
+    A = Union{unique(typeof.(components))...}
+    return Flatten{A}(components)
+end
+
+
+# 3. Handle a single numerical vector.
 function Flatten(components::Vector{<:Number})
     return Flatten([components])
 end
+
+
+# 4. Accept multiple arrays as separate arguments.
 Flatten(args...) = Flatten(collect(args))
+
+
+# ============================================================
+# 2. Vector-like interface - NOt important
+# ============================================================
+
+# Total number of scalar elements across all components.
 Base.length(v::Flatten) = sum(length, v.components)
+
+# Represent Flatten as a one-dimensional collection.
 Base.size(v::Flatten) = (length(v),)
 Base.eachindex(v::Flatten) = Base.axes1(v)
-# We could do this but we want to allow `A` to not define
-# `eltype`
-#Base.eltype(::Type{Flatten{A}}) where {A} = eltype(A)
-#Base.eltype(v::Flatten) = eltype(typeof(v))
+
+# Do not require the component types to define eltype.
 Base.IteratorEltype(::Type{<:Flatten}) = Base.EltypeUnknown()
-# `Flatten` is not a subtype of `AbstractVector` so the fallback for
-# `reduce` does not work. Here we give up on the `Flatten` structure
-# because we have no-way to represent a Matrix/2D Flatten.
+
+# Horizontal concatenation requires materializing ordinary vectors,
+# since Flatten does not support a two-dimensional representation.
 function Base.reduce(::typeof(hcat), v::Vector{<:Flatten})
     reduce(hcat, collect.(v))
 end
 
+# Enable iteration, including for loops and collect(f).
 function Base.iterate(A::Flatten, state = (eachindex(A),))
     y = iterate(state...)
     y === nothing && return nothing
     A[y[1]], (state[1], Base.tail(y)...)
 end
 
+
+# ============================================================
+# 3. Global-to-local indexing
+# ============================================================
+
+# Convert a global flattened index i into:
+#   j: component index
+#   k: local linear index within that component
+#
+# Example: component lengths = [4, 2, 2]
+#          i = 6 -> (j = 2, k = 2)
+#
+# Worst-case complexity: O(number of components).
 function unflatten_index(f::Flatten, i)
+
     k = i
+
     for j in eachindex(f.components)
+
+        # Check whether the index belongs to the current component.
         if 1 <= k <= length(f.components[j])
             return (j, k)
         end
+
+        # Skip the current component and adjust the local index.
         k -= length(f.components[j])
     end
+
+    # The requested index is outside the flattened vector.
     throw(BoundsError(f, i))
 end
 
+
+# ============================================================
+# 4. Reading and modifying elements
+# ============================================================
+
+# Read an element using its global flattened index: f[i].
 function Base.getindex(f::Flatten, i)
     j, k = unflatten_index(f, i)
     return f.components[j][k]
 end
 
+# Modify an element using its global index: f[i] = v.
+# The modification directly affects the original component array.
 function Base.setindex!(f::Flatten, v, i)
     j, k = unflatten_index(f, i)
     return f.components[j][k] = v
 end
 
+
+# ============================================================
+# 5. Creating new Flatten objects
+# ============================================================
+
+# Allocate new arrays with the same component shapes
+# but with element type T. Values are not initialized.
 function Base.similar(f::Flatten, ::Type{T}) where {T}
     return Flatten(similar.(f.components, T))
 end
 
+# Create zero-filled arrays with the same component shapes.
+# Useful for initializing gradients or adjoints in reverse-mode AD.
 function Base.zero(f::Flatten)
     return Flatten(zero.(f.components))
 end
 
-# We have to redefine it since `dest` is not an `AbstractArray`
+
+# ============================================================
+# 6. Element-wise operations
+# ============================================================
+
+# In-place map: apply f to each source element and store
+# the result in the existing destination.
+# Required because Flatten is not a subtype of AbstractArray.
 function Base.map!(f, dest::Flatten, A)
+
     for (i, j) in zip(eachindex(dest), eachindex(A))
         dest[i] = f(A[j])
     end
+
     return dest
 end
 
+# Binary map: apply an operation to corresponding elements
+# of two Flatten objects with compatible component structures.
+#
+# Example: map(+, parameters, gradients)
+#
+# Operates directly on component arrays, avoiding repeated
+# global-to-local scalar indexing.
 function Base.map(op, a::Flatten, b::Flatten)
     return Flatten(map(a.components, b.components) do x, y
         map(op, x, y)
     end)
 end
 
+# Unary map: apply an operation to every element while
+# preserving the original component shapes.
+#
+# Example: map(x -> 2*x, parameters)
 function Base.map(op, a::Flatten)
     return Flatten(map(a.components) do x
         map(op, x)

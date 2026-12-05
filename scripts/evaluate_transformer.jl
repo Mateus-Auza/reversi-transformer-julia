@@ -248,11 +248,7 @@ function main()
     # Deserialize the checkpoint and construct a
     # TransformerPlayer containing the trained weights.
 
-    transformer = HomeworkAD.load_transformer_player(
-        "checkpoints/board_transformer_full_best.jls"
-    )
-
-
+    transformer = HomeworkAD.Player()
     # --------------------------------------------------------
     # 4.2. Define baseline opponents
     # --------------------------------------------------------

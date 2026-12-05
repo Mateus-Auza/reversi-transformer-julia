@@ -29,8 +29,8 @@ end
 
 # Define a custom player compatible with the Reversi game engine.
 #
-# TransformerPlayer is a subtype of Reversi.Player, allowing
-# the game engine to interact with it through its player interface.
+# Player is a subtype of Reversi.Player, allowing the game
+# engine to interact with it through its player interface.
 #
 # W is a generic type parameter representing the type of the
 # trained Transformer weights.
@@ -38,7 +38,7 @@ end
 # The player stores the learned parameters, which remain fixed
 # during inference and tournament games.
 
-struct TransformerPlayer{W} <: Reversi.Player
+struct Player{W} <: Reversi.Player
     weights::W
 end
 
@@ -48,7 +48,7 @@ end
 # ============================================================
 
 # Load a previously saved training checkpoint and construct
-# a TransformerPlayer using the learned model parameters.
+# a Player using the learned model parameters.
 #
 # Serialization.deserialize reconstructs the Julia object
 # stored in the checkpoint file.
@@ -60,7 +60,7 @@ function load_transformer_player(path)
 
     checkpoint = Serialization.deserialize(path)
 
-    return TransformerPlayer(checkpoint.weights)
+    return Player(checkpoint.weights)
 end
 
 
@@ -68,11 +68,11 @@ end
 # 4. Transformer move selection (inference)
 # ============================================================
 
-# Extend the Reversi.get_move function for TransformerPlayer.
+# Extend the Reversi.get_move function for our custom Player.
 #
 # Julia's multiple dispatch ensures that this implementation
 # is called whenever the game engine requests a move from
-# a TransformerPlayer.
+# our Player.
 #
 # Inputs:
 #   player : Transformer player containing the trained weights
@@ -83,7 +83,7 @@ end
 #   move is available.
 
 function Reversi.get_move(
-    player::TransformerPlayer,
+    player::Player,
     game::Reversi.ReversiGame
 )
 
@@ -208,14 +208,17 @@ end
 
 
 # ============================================================
-# 5. Default Transformer player constructor
+# 5. Default player constructor and tournament interface
 # ============================================================
 
 # Allow the trained Transformer player to be instantiated
-# directly using TransformerPlayer(), without manually
+# directly using HomeworkAD.Player(), without manually
 # specifying the checkpoint path.
+#
+# This constructor provides the standardized interface
+# required by the tournament infrastructure.
 
-function TransformerPlayer()
+function Player()
 
     # Construct the path to the saved Transformer checkpoint.
     #
@@ -253,19 +256,3 @@ function TransformerPlayer()
 
     return load_transformer_player(checkpoint_path)
 end
-
-
-# ============================================================
-# 6. Tournament interface
-# ============================================================
-
-# Create a constant alias for TransformerPlayer.
-#
-# This allows the tournament infrastructure to instantiate
-# our trained player using the standardized Player() interface.
-#
-# Player() is equivalent to TransformerPlayer().
-#
-# No additional model or copy of the weights is created.
-
-const Player = TransformerPlayer
