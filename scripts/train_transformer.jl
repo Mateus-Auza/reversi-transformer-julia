@@ -8,21 +8,6 @@ using Statistics
 # ============================================================
 # TRAINING A BOARD-STATE TRANSFORMER FOR REVERSI
 # ============================================================
-#
-# The model learns to predict a move from a Reversi board position.
-#
-# Training procedure:
-#   1. Configure the model and optimizer
-#   2. Load training and validation datasets
-#   3. Initialize the transformer weights
-#   4. Restore training if a checkpoint exists
-#   5. Evaluate the initial model
-#   6. Train using custom automatic differentiation and Adam
-#   7. Evaluate after each epoch
-#   8. Save the best model and training state
-#   9. Stop early if validation loss stops improving
-#
-# ============================================================
 
 
 function main()
@@ -92,25 +77,9 @@ function main()
     # ========================================================
     # 3. INITIALIZE TRANSFORMER WEIGHTS
     # ========================================================
-    #
-    # Input:
-    #   64 board squares, each represented by 4 features
-    #
-    # Architecture:
-    #   Input embedding:    4 -> 16
-    #   Self-attention:    16 -> 16
-    #   Feed-forward:     16 -> 32 -> 16
-    #   Output:           16 -> 1 score per square
-    #
-    # Flatten groups all seven weight matrices into one object.
-    # This allows our custom AD implementation to differentiate
-    # the loss with respect to every parameter.
-    #
-    # ========================================================
-
     weights = Flatten(
         0.1 .* randn(rng, 4, d),       # Input embedding
-        0.1 .* randn(rng,4, d, d),       # Query projection W_Q
+        0.1 .* randn(rng, d, d),       # Query projection W_Q
         0.1 .* randn(rng, d, d),       # Key projection W_K
         0.1 .* randn(rng, d, d),       # Value projection W_V
         0.1 .* randn(rng, d, d_ff),    # FFN expansion
@@ -122,16 +91,6 @@ function main()
     # ========================================================
     # 4. INITIALIZE ADAM OPTIMIZER
     # ========================================================
-    #
-    # Adam maintains two moving averages:
-    #
-    # m: First moment (average gradient)
-    # v: Second moment (average squared gradient)
-    #
-    # Both have the same structure as the model weights.
-    #
-    # ========================================================
-
     m = zero(weights)
     v = zero(weights)
 
@@ -157,17 +116,6 @@ function main()
 
     # ========================================================
     # 5. RESUME TRAINING IF A CHECKPOINT EXISTS
-    # ========================================================
-    #
-    # A resume checkpoint contains:
-    #   - Model weights
-    #   - Adam optimizer state
-    #   - Random number generator state
-    #   - Training order
-    #   - Previous training history
-    #
-    # This allows training to continue from the next epoch.
-    #
     # ========================================================
 
     if isfile(resume_path)
@@ -216,21 +164,6 @@ function main()
 
     # ========================================================
     # 6. EVALUATE MODEL PERFORMANCE
-    # ========================================================
-    #
-    # For each board position:
-    #   1. Compute the prediction loss
-    #   2. Compute the transformer output logits
-    #   3. Select the highest-scoring legal move
-    #   4. Compare that move with the recorded target move
-    #
-    # Metrics:
-    #   Loss     = Average prediction loss
-    #   Accuracy = Fraction of correctly predicted moves
-    #
-    # Note:
-    #   Move prediction accuracy is not the same as game win rate.
-    #
     # ========================================================
 
     function evaluate(model_weights, examples)
@@ -284,15 +217,6 @@ function main()
     # ========================================================
     # 7. RANDOM LEGAL-MOVE BASELINE
     # ========================================================
-    #
-    # A random player chooses uniformly among legal moves.
-    #
-    # If a position has k legal moves, the probability of
-    # selecting its recorded target move is 1/k.
-    #
-    # We average this probability over validation positions.
-    #
-    # ========================================================
 
     random_accuracy = mean(
         1.0 / length(example.legal_tokens)
@@ -307,10 +231,6 @@ function main()
 
     # ========================================================
     # 8. SAVE TRAINING HISTORY
-    # ========================================================
-    #
-    # Save the metrics for every completed epoch in CSV format.
-    #
     # ========================================================
 
     function save_history()
@@ -343,13 +263,6 @@ function main()
     # ========================================================
     # 9. INITIAL EVALUATION (BEFORE TRAINING)
     # ========================================================
-    #
-    # Evaluate randomly initialized weights at epoch 0.
-    #
-    # This provides a baseline for measuring improvement.
-    # Skip this step when resuming an existing training run.
-    #
-    # ========================================================
 
     if start_epoch == 1
 
@@ -368,19 +281,6 @@ function main()
 
     # ========================================================
     # 10. MAIN TRAINING LOOP
-    # ========================================================
-    #
-    # One epoch = one complete pass through the training data.
-    #
-    # For each epoch:
-    #   1. Shuffle training positions
-    #   2. Divide them into mini-batches
-    #   3. Compute average gradients using custom AD
-    #   4. Update weights using Adam
-    #   5. Evaluate training and validation performance
-    #   6. Save checkpoints
-    #   7. Check early stopping
-    #
     # ========================================================
 
     for epoch in start_epoch:epochs
@@ -416,18 +316,6 @@ function main()
             # ------------------------------------------------
             # 10.2 COMPUTE THE MEAN BATCH GRADIENT
             # ------------------------------------------------
-            #
-            # For each example i:
-            #
-            #   gradient_i = ∇ L_i(weights)
-            #
-            # Average over the batch:
-            #
-            #   batch_gradient = (1/B) Σ gradient_i
-            #
-            # HomeworkAD.gradient uses our custom AD system.
-            #
-            # ------------------------------------------------
 
             for index in batch_indices
 
@@ -451,23 +339,6 @@ function main()
             # ------------------------------------------------
             # 10.3 UPDATE WEIGHTS USING ADAM
             # ------------------------------------------------
-            #
-            # Adam equations:
-            #
-            # m_t = β1*m_(t-1) + (1-β1)*g_t
-            # v_t = β2*v_(t-1) + (1-β2)*g_t²
-            #
-            # Bias correction:
-            #
-            # m_hat = m_t / (1-β1^t)
-            # v_hat = v_t / (1-β2^t)
-            #
-            # Parameter update:
-            #
-            # θ_t = θ_(t-1) - η*m_hat/(sqrt(v_hat)+ε)
-            #
-            # ------------------------------------------------
-
             step += 1
 
             for k in eachindex(weights.components)
@@ -514,13 +385,6 @@ function main()
         # ====================================================
         # 11. EVALUATE AFTER EACH EPOCH
         # ====================================================
-        #
-        # Training metrics measure fit to training positions.
-        # Validation metrics measure performance on held-out
-        # positions not used for parameter updates.
-        #
-        # ====================================================
-
         train_metrics = evaluate(weights, train_data)
         val_metrics = evaluate(weights, val_data)
 
@@ -552,14 +416,6 @@ function main()
 
         # ====================================================
         # 12. SAVE THE BEST MODEL
-        # ====================================================
-        #
-        # A model is considered better when its validation
-        # loss is strictly lower than the previous best.
-        #
-        # Save only the weights and information needed for
-        # evaluating or loading the best transformer.
-        #
         # ====================================================
 
         if val_metrics.loss < best_val_loss
@@ -605,11 +461,6 @@ function main()
         # ====================================================
         # 13. SAVE RESUMABLE TRAINING CHECKPOINT
         # ====================================================
-        #
-        # Unlike the best checkpoint, this saves the entire
-        # training state, including Adam moments and RNG state.
-        #
-        # ====================================================
 
         resume_checkpoint = (
             weights = deepcopy(weights),
@@ -641,14 +492,6 @@ function main()
 
         # ====================================================
         # 14. EARLY STOPPING
-        # ====================================================
-        #
-        # Stop if validation loss has failed to improve
-        # for 'patience' consecutive epochs.
-        #
-        # The best checkpoint remains available even if
-        # the final epoch performs worse.
-        #
         # ====================================================
 
         if no_improvement >= patience
@@ -691,15 +534,6 @@ main()
 
 # ============================================================
 # INSPECT THE BEST SAVED MODEL
-# ============================================================
-#
-# The best checkpoint contains:
-#   - Learned transformer weights
-#   - Best epoch
-#   - Validation loss
-#   - Validation accuracy
-#   - Embedding and FFN dimensions
-#
 # ============================================================
 
 best = deserialize(

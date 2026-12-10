@@ -5,7 +5,7 @@ Manifest.toml
 
 # Datasets
 /data/
-/output/
+/outputs/
 /figures/   
 
 # Generated checkpoints (optional)
@@ -15,7 +15,7 @@ Manifest.toml
 # Local scripts
 /scripts/update_project_review.ps1
 /scripts/play_transformer_gui.jl
-/scripts/plot_transfomer_performance.jl
+/scripts/plot_transformer_performance.jl
 
 # Julia temporary files
 *.jl.cov

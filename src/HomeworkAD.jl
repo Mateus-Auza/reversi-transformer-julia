@@ -7,13 +7,11 @@ import ComputationGraphExplorer as CGE
 import LinearAlgebra
 import Reversi
 
-# Solution from LabAD, useful to compare with our reverse solution in the tests
 include("forward.jl")
 include("flatten.jl")
 include("reverse_vectorized.jl")
 include("board_transformer.jl")
 
-# Our AI to be used in the championship
 include("reversi.jl")
 include("wthor.jl")
 

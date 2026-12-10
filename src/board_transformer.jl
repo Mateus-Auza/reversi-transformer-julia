@@ -1,120 +1,66 @@
-
 # Copyright (c) 2025 Adeline Colson, Benoît Legat,
 # and Sophie Lequeu
 # SPDX-License-Identifier: MIT
-#
-# ============================================================
-# BOARD-STATE TRANSFORMER FOR REVERSI
-# ============================================================
-#
-# Architecture:
-#
-# Board (8 x 8)
-#      |
-# 64 square tokens, 4 features per square
-#      |
-# Linear embedding + positional encoding
-#      |
-# Bidirectional self-attention
-#      |
-# Residual connection
-#      |
-# Feed-forward network (tanh)
-#      |
-# Residual connection
-#      |
-# 64 logits (one per square)
-#
-# No move history is used by this model.
-#
-# Required HomeworkAD definitions:
-#   Flatten
-#   VectNode
-#   softmax_rows
-#
-# ============================================================
 
-# ============================================================
-# 1. HELPERS
-# ============================================================
+# Board-state Transformer for Reversi.
 
-# Return the numerical value of either an AD node
-# or an ordinary Julia value.
+
+# 1. Helpers
 
 _node_value(x::VectNode) = x.value
 _node_value(x) = x
 
 
-# Convert a board position into a token in 1:64.
-
-# ============================================================
-# 2. BIDIRECTIONAL SELF-ATTENTION
-# ============================================================
+# 2. Bidirectional self-attention
 
 function board_attention(X, W_Q, W_K, W_V)
 
-    # X: 64 x d
-    # W_Q, W_K, W_V: d x d
-
+    # X: 64 × d; W_Q, W_K, W_V: d × d
     Q = X * W_Q
     K = X * W_K
     V = X * W_V
 
     d_k = size(_node_value(W_Q), 2)
 
-    # Attention scores: 64 x 64
     scores = (Q * K') ./ sqrt(d_k)
 
-    # Softmax independently over each row.
-    # No causal mask is needed.
+    # Bidirectional attention does not require a causal mask.
     P = softmax_rows(scores)
 
-    # Output: 64 x d
     return P * V
 end
 
 
-# ============================================================
-# 3. FEED-FORWARD NETWORK
-# ============================================================
+# 3. Feed-forward network
 
 function feed_forward(X, W1, W2)
 
-    # X: 64 x d
-    # W1: d x d_ff
-    # W2: d_ff x d
-
+    # W1: d × d_ff; W2: d_ff × d
     H = tanh.(X * W1)
 
     return H * W2
 end
 
 
-# ============================================================
-# 4. TRANSFORMER BLOCK
-# ============================================================
+# 4. Transformer block
 
 function board_transformer_block(
     X, W_Q, W_K, W_V, W1, W2
 )
 
-    # Self-attention
     A = board_attention(X, W_Q, W_K, W_V)
 
-    # First residual connection
+    # First residual connection.
     H = X + A
 
-    # Feed-forward network
     F = feed_forward(H, W1, W2)
 
-    # Second residual connection
+    # Second residual connection.
     return H + F
 end
 
 
-# ============================================================
-# 5. SINUSOIDAL POSITIONAL ENCODING
-# ============================================================
+# 5. Sinusoidal positional encoding
 
 function positional_encoding(T::Int, d::Int)
 
@@ -138,32 +84,13 @@ function positional_encoding(T::Int, d::Int)
 end
 
 
-# ============================================================
-# 6. BOARD REPRESENTATION
-# ============================================================
-#
-# Each board square has four features:
-#
-# [empty, black, white, current_player]
-#
-# Board values:
-#   0  = empty
-#   1  = black
-#  -1  = white
-#
-# current_player must be encoded as +1 or -1.
-#
-# Output:
-#   X: 64 x 4
-#
-# NOTE:
-# Reversi.board_to_matrix(game) must produce values
-# compatible with the encoding above.
-# ============================================================
+# 6. Board representation
 
+# Each square has four features:
+# [empty, black, white, current_player].
 function board_features(board, current_player)
 
-    # Convert the board into a row-major vector.
+    # Preserve row-major token ordering.
     pieces = if board isa AbstractMatrix
         @assert size(board) == (8, 8)
         vec(permutedims(board))
@@ -192,17 +119,7 @@ function board_features(board, current_player)
 end
 
 
-# ============================================================
-# 7. BOARD EMBEDDINGS
-# ============================================================
-#
-# X:       64 x 4
-# W_embed:  4 x d
-# E:       64 x d
-# P:       64 x d
-#
-# Output:  64 x d
-# ============================================================
+# 7. Board embeddings
 
 function embed_board(board, current_player, W_embed)
 
@@ -218,30 +135,14 @@ function embed_board(board, current_player, W_embed)
 end
 
 
-# ============================================================
-# 8. BOARD-STATE TRANSFORMER
-# ============================================================
-#
-# Input:
-#   board          = current Reversi board
-#   current_player = player to move
-#   w              = Flatten of seven weight matrices
-#
-# Weights:
-#
-#   1. W_embed : 4 x d
-#   2. W_Q     : d x d
-#   3. W_K     : d x d
-#   4. W_V     : d x d
-#   5. W1      : d x d_ff
-#   6. W2      : d_ff x d
-#   7. W_out   : d x 1
-#
-# Output:
-#   64 x 1 logits
-#
-# One score per board square.
-# ============================================================
+# 8. Board-state Transformer
+
+# Weight dimensions:
+# W_embed: 4 × d
+# W_Q, W_K, W_V: d × d
+# W1: d × d_ff
+# W2: d_ff × d
+# W_out: d × 1
 
 function board_transformer(
     board,
@@ -259,22 +160,14 @@ function board_transformer(
         X, W_Q, W_K, W_V, W1, W2
     )
 
+    # Output: 64 × 1 logits.
     return H * W_out
 end
 
 
-# ============================================================
-# 9. LEGAL-MOVE MASK
-# ============================================================
-#
-# legal_tokens contains the positions of legal moves,
-# represented by integers in 1:64.
-#
-# Illegal moves receive a large negative score.
-#
-# The mask is constant and is not differentiated.
-# ============================================================
+# 9. Legal-move mask
 
+# Suppress illegal moves using a large negative score.
 function legal_move_mask(legal_tokens)
 
     @assert !isempty(legal_tokens)
@@ -290,25 +183,7 @@ function legal_move_mask(legal_tokens)
 end
 
 
-# ============================================================
-# 10. BOARD-STATE CROSS-ENTROPY LOSS
-# ============================================================
-#
-# Expected example:
-#
-# (
-#     board = ...,
-#     current_player = ...,
-#     target = ...,
-#     legal_tokens = ...
-# )
-#
-# target must be in 1:64.
-#
-# Forced-pass examples are excluded from this loss.
-#
-# The loss is computed over legal moves only.
-# ============================================================
+# 10. Board-state cross-entropy loss
 
 function board_state_loss(
     w::Flatten,
@@ -320,19 +195,17 @@ function board_state_loss(
     @assert 1 <= target <= 64
     @assert target in example.legal_tokens
 
-    # Forward pass
     logits = board_transformer(
         example.board,
         example.current_player,
         w
     )
 
-    # Apply legal-move mask
     mask = legal_move_mask(example.legal_tokens)
 
     masked_logits = logits .+ mask
 
-    # Numerically stable log-softmax
+    # Numerically stable log-softmax.
     max_logit = maximum(_node_value(masked_logits))
 
     shifted = masked_logits .- max_logit
@@ -340,26 +213,14 @@ function board_state_loss(
     log_probs = shifted .-
         log.(sum(exp.(shifted)))
 
-    # One-hot target
     Y = zeros(Float64, 64, 1)
     Y[target, 1] = 1.0
 
-    # Negative log-likelihood
     return -sum(Y .* log_probs)
 end
 
 
-# ============================================================
-# 11. MOVE SELECTION
-# ============================================================
-#
-# Select the highest-scoring legal move.
-#
-# This function uses ordinary numerical weights,
-# not AD nodes.
-#
-# Forced passes are handled by returning nothing.
-# ============================================================
+# 11. Move selection
 
 function board_select_move(
     board,

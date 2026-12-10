@@ -13,9 +13,6 @@ using Statistics
 const EMBEDDING_DIMS = [8, 16, 32]
 const RNG_SEED = 42
 
-# Keep the feedforward width proportional to embedding size
-# d_ff = 2d, matching your trained d=16, d_ff=32 model.
-
 # ============================================================
 # 2. Load checkpoint and validation data
 # ============================================================
