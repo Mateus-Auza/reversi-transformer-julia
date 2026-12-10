@@ -53,15 +53,11 @@ end
 # 4. Benchmark one architecture
 # ============================================================
 
-function benchmark_dimension(d, example, trained_weights)
+function benchmark_dimension(d, example)
 
     rng = MersenneTwister(RNG_SEED + d)
 
-    weights = if d == 16
-        trained_weights
-    else
-        initialize_weights(rng, d)
-    end
+    weights =initialize_weights(rng, d)
 
     loss_function(w) = HomeworkAD.board_state_loss(w, example)
 
@@ -135,7 +131,7 @@ end
 # ============================================================
 
 results = [
-    benchmark_dimension(d, example, trained_weights)
+    benchmark_dimension(d, example)
     for d in EMBEDDING_DIMS
 ]
 
