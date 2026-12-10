@@ -12,7 +12,8 @@ using HomeworkAD
 using Reversi
 using Random
 using Printf
-
+using CSV
+using DataFrames
 
 # ============================================================
 # 1. Generate a randomized opening position
@@ -128,7 +129,7 @@ function evaluate_opponent(
             Reversi.game_loop!(game, players)
 
             # Determine the winning color.
-            winner = Reversi.game_winner(game)
+            winner = Reversi.get_winner(game)
             # Identify the color assigned to the Transformer.
             transformer_color = transformer_is_black ?
                 Reversi.BLACK : Reversi.WHITE
@@ -246,7 +247,7 @@ function main()
     # 4.1. Load the trained Transformer
     # --------------------------------------------------------
     # Deserialize the checkpoint and construct a
-    # TransformerPlayer containing the trained weights.
+    # Player  containing the trained weights.
 
     transformer = HomeworkAD.Player()
     # --------------------------------------------------------
@@ -335,7 +336,18 @@ end
 
 
 # ============================================================
-# 5. Execute the evaluation
+# 5. Execute and save evaluation results
 # ============================================================
 
 results = main()
+
+mkpath("outputs")
+
+evaluation = DataFrame(results)
+
+CSV.write(
+    "outputs/transformer_evaluation.csv",
+    evaluation
+)
+
+println("\nEvaluation results saved successfully.")

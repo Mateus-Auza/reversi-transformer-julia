@@ -17,13 +17,13 @@ import Reversi
     # 2. Explicit checkpoint loading
     ai = HomeworkAD.load_transformer_player(checkpoint)
 
-    @test ai isa HomeworkAD.TransformerPlayer
+    @test ai isa HomeworkAD.Player
     @test ai isa Reversi.Player
 
     # 3. Automatic tournament initialization
     tournament_ai = HomeworkAD.Player()
 
-    @test tournament_ai isa HomeworkAD.TransformerPlayer
+    @test tournament_ai isa HomeworkAD.Player
     @test tournament_ai isa Reversi.Player
 
     # 4. Test legal move selection

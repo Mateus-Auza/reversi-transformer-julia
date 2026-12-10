@@ -222,6 +222,7 @@ else
     """
 end
 
+
 # ============================================================
 # 7. Load baseline evaluation results
 # ============================================================
@@ -237,14 +238,13 @@ if isfile(EVALUATION_PATH)
     sort!(evaluation, :score_rate)
 
     opponents = evaluation.opponent
-    scores = evaluation.score_rate
+    scores = Float64.(evaluation.score_rate)
 
     n_games =
         evaluation.wins .+
         evaluation.draws .+
         evaluation.losses
 
-    # Include the number of evaluated games.
     opponent_labels = [
         "$(opponents[i]) (n=$(n_games[i]))"
         for i in eachindex(opponents)
@@ -257,9 +257,9 @@ if isfile(EVALUATION_PATH)
 
     positions = collect(1:length(opponents))
 
-    # ========================================================
+    # ============================================================
     # 8. Score rate against baseline players
-    # ========================================================
+    # ============================================================
 
     p_score = bar(
         positions,
@@ -267,36 +267,39 @@ if isfile(EVALUATION_PATH)
         orientation=:horizontal,
         color=colors,
         linecolor=:transparent,
-        bar_width=0.65,
+        bar_width=0.60,
         yticks=(positions, opponent_labels),
         xlabel="Score rate (%)",
         title="Transformer performance against baseline players",
-        label="",
-        legend=:bottomright,
-        xlims=(0, 112),
-        xticks=0:20:100,
-        size=(1000, 600),
-        left_margin=8Plots.mm,
+        legend=false,
+        size=(1100, 600),
+        left_margin=12Plots.mm,
+        right_margin=8Plots.mm,
+        bottom_margin=5Plots.mm,
+        top_margin=5Plots.mm,
         ygrid=false,
-        xgrid=true
+        xgrid=true,
+        gridalpha=0.15,
+        framestyle=:box,
+        dpi=300
     )
 
-    # Equal-performance reference
+    # Equal-score reference
     vline!(
         p_score,
         [50];
-        label="Equal-score reference (50%)",
         color=:gray,
         linestyle=:dash,
-        linewidth=1.5
+        linewidth=1.5,
+        label=""
     )
 
-    # Annotate each bar with its score rate.
+    # Annotate the score rates
     for i in eachindex(scores)
 
         annotate!(
             p_score,
-            scores[i] + 2,
+            scores[i] + 1.5,
             positions[i],
             text(
                 @sprintf("%.1f%%", scores[i]),
@@ -307,23 +310,17 @@ if isfile(EVALUATION_PATH)
         )
     end
 
+    # Explicitly enforce axis limits AFTER adding all elements
+    xlims!(p_score, (0, 110))
+    ylims!(p_score, (0.5, length(opponents) + 0.5))
+
+    xticks!(p_score, 0:10:100)
+    yticks!(p_score, positions, opponent_labels)
+
     save_figure(
         p_score,
         "transformer_baseline_performance"
     )
-
-else
-
-    @warn """
-    Evaluation results not found.
-
-    Run evaluate_transformer.jl first.
-
-    Expected file:
-        $EVALUATION_PATH
-
-    Baseline performance figure was skipped.
-    """
 end
 
 # ============================================================

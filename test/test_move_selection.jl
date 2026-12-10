@@ -17,7 +17,7 @@ using Test
     if isfile(checkpoint_path)
         player = HomeworkAD.load_transformer_player(checkpoint_path)
 
-        @test player isa HomeworkAD.TransformerPlayer
+        @test player isa HomeworkAD.Player
 
         # Create a Reversi game
         game = Reversi.ReversiGame()

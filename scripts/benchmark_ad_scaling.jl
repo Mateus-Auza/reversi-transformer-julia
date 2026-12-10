@@ -40,13 +40,13 @@ function initialize_weights(rng, d)
     d_ff = 2 * d
 
     components = [
-        randn(rng, 4, d) .* sqrt(2 / (4 + d)),
-        randn(rng, d, d) .* sqrt(1 / d),
-        randn(rng, d, d) .* sqrt(1 / d),
-        randn(rng, d, d) .* sqrt(1 / d),
-        randn(rng, d, d_ff) .* sqrt(2 / (d + d_ff)),
-        randn(rng, d_ff, d) .* sqrt(2 / (d_ff + d)),
-        randn(rng, d, 1) .* sqrt(2 / (d + 1))
+        0.1 .* randn(rng, 4, d),
+        0.1 .* randn(rng, d, d),
+        0.1 .* randn(rng, d, d),
+        0.1 .* randn(rng, d, d),
+        0.1 .* randn(rng, d, d_ff),
+        0.1 .* randn(rng, d_ff, d),
+        0.1 .* randn(rng, d, 1)
     ]
 
     return HomeworkAD.Flatten(components)
@@ -185,12 +185,3 @@ for r in results
 end
 
 
-"""
-Benchmarking Vectorized Automatic Differentiation
-
-Increasing the number of Transformer parameters by a factor of 15 did not substantially change the relative computational cost of gradient computation. 
-
-The gradient-to-forward ratio remained approximately constant at 2.8 across all tested dimensions.
-
-This is consistent with the theoretical computational properties of reverse-mode automatic differentiation for scalar-valued loss functions.
-"""

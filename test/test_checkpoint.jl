@@ -40,7 +40,7 @@ using Test
         # Load using the actual player interface
         player = HomeworkAD.load_transformer_player(checkpoint_path)
 
-        @test player isa HomeworkAD.TransformerPlayer
+        @test player isa HomeworkAD.Player
 
         # Verify that the loader preserves all weights
         for k in eachindex(checkpoint.weights.components)
