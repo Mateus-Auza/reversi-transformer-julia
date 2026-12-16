@@ -223,10 +223,8 @@ flowchart TD
 The model computes scaled dot-product attention over all board positions.
 
 $$
-\operatorname{Attention}(Q,K,V)
-=
-\operatorname{softmax}
-\left(
+\operatorname{Attention}(Q,K,V) =
+\operatorname{softmax}\left(
 \frac{QK^\top}{\sqrt{d_k}}
 \right)V
 $$
@@ -234,7 +232,7 @@ $$
 The query, key and value matrices are obtained through learned linear projections of the embedded input $H$.
 
 $$
-Q=HW_Q, \qquad K=HW_K, \qquad V=HW_V
+Q = HW_Q, \qquad K = HW_K, \qquad V = HW_V
 $$
 
 All squares can attend to one another because the entire board is observable.
@@ -244,9 +242,7 @@ All squares can attend to one another because the entire board is observable.
 The feed-forward network applies two linear transformations with a nonlinear activation.
 
 $$
-\operatorname{FFN}(H)
-=
-\tanh(HW_1)W_2
+\operatorname{FFN}(H) = \tanh(HW_1)W_2
 $$
 
 Residual connections are applied around both the attention mechanism and the feed-forward network.
