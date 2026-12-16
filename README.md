@@ -265,13 +265,7 @@ Residual connections are applied around both the attention mechanism and the fee
 The transformer produces one logit per board square. Illegal moves are excluded from the probability distribution using masked cross-entropy.
 
 $$
-\mathcal{L}(\theta)
-=
--\log
-\left(
-\frac{\exp(z_y)}
-{\sum_{j\in\mathcal{A}(s)}\exp(z_j)}
-\right)
+\mathcal{L}(\theta) = -\log\left(\frac{\exp(z_y)}{\sum_{j\in\mathcal{A}(s)}\exp(z_j)}\right)
 $$
 
 Where:
@@ -308,10 +302,7 @@ At each epoch, the training examples are shuffled and processed in mini-batches.
 The gradient of the mini-batch loss is computed by averaging the individual gradients.
 
 $$
-g_B =
-\frac{1}{|B|}
-\sum_{i \in B}
-\nabla_\theta \mathcal{L}_i(\theta)
+g_B =\frac{1}{|B|} \sum_{i \in B} \nabla_\theta \mathcal{L}_i(\theta)
 $$
 
 The Adam optimizer uses these gradients to update the model parameters.
@@ -674,14 +665,12 @@ The test suite covers first-order differentiation, attention, transformer gradie
 3. Vaswani, A., et al. (2017). [Attention Is All You Need](https://arxiv.org/abs/1706.03762).
 4. Kingma, D. P., & Ba, J. (2014). [Adam: A Method for Stochastic Optimization](https://arxiv.org/abs/1412.6980).
 5. [LINMA2472 — Algorithms in Data Science](https://github.com/blegat/LINMA2472).
-6. [HomeworkAD.jl — Course starter repository](https://github.com/blegat/HomeworkAD.jl).
 
 ## Academic context
 
 Developed as part of **LINMA2472 — Algorithms in Data Science** at UCLouvain during the 2026–2027 academic year.
 
 **Author:** Mateus Auza Cruz  
-**Institution:** UCLouvain, Belgium
 
 ## License
 
