@@ -613,8 +613,6 @@ The main achievements are:
 | Single attention head | Multi-head attention |
 | No layer normalization | Introduce layer normalization |
 | Limited model capacity | Larger embedding dimensions |
-| Supervised imitation learning | Reinforcement learning through self-play |
-| Direct move prediction | Combining learned policies with tree search |
 | Limited evaluation samples | More games and multiple random seeds |
 
 Future experiments could investigate how each architectural modification affects prediction accuracy, computational efficiency and competitive playing strength.
@@ -655,9 +653,6 @@ julia --project=. -e "using Pkg; Pkg.test()"
 
 The test suite covers first-order differentiation, attention, transformer gradients, game reconstruction, checkpoints and move selection. Second-order tests are disabled by default.
 
-> [!IMPORTANT]
-> Training automatically resumes when `checkpoints/board_transformer_full_resume.jls` exists. To start a fresh training run, back up the existing checkpoints and training history, then move the resume checkpoint outside the directory. Running data preparation overwrites the processed datasets.
-
 ---
 
 ## Repository structure
@@ -682,6 +677,7 @@ The test suite covers first-order differentiation, attention, transformer gradie
 ├── test/                              # Unit tests
 ├── Project.toml                       # Julia dependencies
 ├── LICENSE
+├── gorup.toml
 └── README.md
 ```
 
