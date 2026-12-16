@@ -1,0 +1,8 @@
+opponent,wins,draws,losses,win_rate,score_rate,black_score,white_score
+Random,86,5,9,86.0,88.5,82.0,95.0
+Greedy,71,3,26,71.0,72.5,64.0,81.0
+Corner,27,2,71,27.0,28.0,17.0,39.0
+Heuristic,27,2,71,27.0,28.0,17.0,39.0
+Mobility,78,2,20,78.0,79.0,75.0,83.0
+Minimax-3,13,0,7,65.0,65.0,80.0,50.0
+MCTS-100,6,1,13,30.0,32.5,30.0,35.0
