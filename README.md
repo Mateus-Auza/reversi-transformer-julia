@@ -62,25 +62,51 @@ flowchart TD
 
 ## Quick start
 
-### Installation
+### Prerequisites
 
-The project requires Julia 1.11 or later.
+- Julia 1.11 or later
+- Git
 
-From the repository root, install the dependencies.
+The repository includes processed datasets and pretrained transformer
+weights. No additional data downloads or model training are required
+to play against or evaluate the trained agent.
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/Mateus-Auza/LINMA2472-HomeworkAD.git
+cd LINMA2472-HomeworkAD
+```
+
+### 2. Install dependencies
+
+From the repository root, instantiate the Julia project environment.
 
 ```bash
 julia --project=. -e "using Pkg; Pkg.instantiate()"
 ```
 
-The repository includes processed datasets and pretrained weights.
+The first installation may take several minutes due to dependency
+installation and precompilation.
 
-### Play against the transformer
+### 3. Verify the installation
+
+```bash
+julia --project=. -e "using HomeworkAD; import Reversi"
+```
+
+If the command completes without errors, the project packages
+are available.
+
+### 4. Play against the Transformer
 
 Start Julia with the project environment.
 
 ```bash
 julia --project=.
 ```
+
+Run the following commands inside the Julia REPL.
 
 ```julia
 using HomeworkAD
@@ -92,13 +118,20 @@ Reversi.play_game(
 )
 ```
 
-### Evaluate the trained agent
+The agent automatically loads the pretrained weights from
+`checkpoints/board_transformer_full_best.jls`.
+
+### 5. Evaluate the trained agent
+
+From the repository root, run the following command in your terminal.
 
 ```bash
 julia --project=. scripts/evaluate_transformer.jl
 ```
 
-The evaluation prints a performance summary and saves the results to `outputs/transformer_evaluation.csv`.
+The evaluation benchmarks the pretrained Transformer against
+several classical Reversi agents, prints a performance summary
+and saves the results to `outputs/transformer_evaluation.csv`.
 
 ---
 
