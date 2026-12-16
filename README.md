@@ -13,7 +13,7 @@ The project explores how automatic differentiation can efficiently train a neura
 ## Key results
 
 | Metric | Result |
-|---|---:|
+| --- | ---: |
 | Trainable parameters | **1,872** |
 | Training epochs | 20 |
 | Best validation accuracy | **37.40%** |
@@ -113,7 +113,7 @@ Each recorded game contains a sequence of moves. Replaying these games allows us
 The dataset is split at the game level before generating training examples. This prevents positions from the same game from appearing in both subsets.
 
 | Subset | Proportion |
-|---|---:|
+| --- | ---: |
 | Training | 80% |
 | Validation | 20% |
 
@@ -131,7 +131,7 @@ For each recorded game, we:
 Each training example contains four elements.
 
 | Element | Description |
-|---|---|
+| --- | --- |
 | Board | Current 8 × 8 board configuration |
 | Player | Side to move |
 | Legal moves | Available actions |
@@ -163,7 +163,7 @@ Each square corresponds to a token. Bidirectional self-attention allows the mode
 ### Model configuration
 
 | Hyperparameter | Value |
-|---|---|
+| --- | --- |
 | Board dimensions | 8 × 8 |
 | Sequence length | 64 |
 | Input features | 4 |
@@ -254,7 +254,7 @@ Residual connections are applied around both the attention mechanism and the fee
 ### Parameter count
 
 | Component | Dimensions | Parameters |
-|---|---|---:|
+| --- | --- | ---: |
 | Input projection | 4 × 16 | 64 |
 | Query, key and value | 3 × 16 × 16 | 768 |
 | Feed-forward network | 2 × 16 × 32 | 1,024 |
@@ -294,7 +294,7 @@ The transformer is trained through supervised learning using our custom reverse-
 ### Training configuration
 
 | Hyperparameter | Value |
-|---|---|
+| --- | --- |
 | Optimizer | Adam |
 | Learning rate | 0.001 |
 | Batch size | 8 |
@@ -330,7 +330,7 @@ Training and validation metrics are recorded after every epoch. The checkpoint w
 ![Training and validation accuracy](figures/transformer_training_accuracy.png)
 
 | Epoch | Validation loss | Validation accuracy |
-|---|---:|---:|
+| --- | ---: | ---: |
 | 1 | 1.7513 | 32.79% |
 | 18 | 1.6572 | **37.40%** |
 | **19** | **1.6554** | 36.84% |
@@ -366,7 +366,7 @@ The differentiation engine represents mathematical computations as a directed ac
 Each node stores four components.
 
 | Field | Description |
-|---|---|
+| --- | --- |
 | `op` | Mathematical operation |
 | `args` | Input nodes |
 | `value` | Result of the forward computation |
@@ -377,7 +377,7 @@ The vectorized implementation allows entire matrix operations to be represented 
 ### Scalar vs. vectorized AD
 
 | Property | Scalar AD | Vectorized AD |
-|---|---|---|
+| --- | --- | --- |
 | Operation granularity | Individual scalars | Arrays and matrices |
 | Computational graph | Larger | More compact |
 | Graph traversal overhead | Higher | Lower |
@@ -441,7 +441,7 @@ When a parameter contributes to several computational paths, the corresponding g
 We benchmark the cost of gradient computation against a forward loss evaluation for different transformer dimensions.
 
 | Embedding dimension | Feed-forward dimension |
-|---:|---:|
+| ---: | ---: |
 | 8 | 16 |
 | 16 | 32 |
 | 32 | 64 |
@@ -529,7 +529,7 @@ The transformer is evaluated against seven baseline agents using randomized open
 To reduce the influence of opening positions and starting colors, each opening is played twice with the players switching colors.
 
 | Setting | Value |
-|---|---|
+| --- | --- |
 | Random seed | 42 |
 | Random opening length | 8 moves |
 | Games per standard opponent | 100 |
@@ -552,7 +552,7 @@ Where $W$, $D$ and $L$ represent wins, draws and losses, respectively.
 ![Transformer performance against baselines](figures/transformer_baseline_performance.png)
 
 | Opponent | Wins | Draws | Losses | Win rate | Score |
-|---|---:|---:|---:|---:|---:|
+| --- | ---: | ---: | ---: | ---: | ---: |
 | Random | 86 | 5 | 9 | 86% | **88.5%** |
 | Mobility | 78 | 2 | 20 | 78% | **79.0%** |
 | Greedy | 71 | 3 | 26 | 71% | **72.5%** |
@@ -591,7 +591,7 @@ The main achievements are:
 ### Limitations and future work
 
 | Current limitation | Potential improvement |
-|---|---|
+| --- | --- |
 | Single transformer layer | Deeper architectures |
 | Single attention head | Multi-head attention |
 | No layer normalization | Introduce layer normalization |
