@@ -480,10 +480,7 @@ For each game position, the agent:
 The resulting policy is
 
 $$
-\pi_\theta(s)
-=
-\underset{a\in\mathcal{A}(s)}{\arg\max}
-\;z_\theta(s)_a
+\pi_\theta(s) = \underset{a\in\mathcal{A}(s)}{\arg\max} \;z_\theta(s)_a
 $$
 
 Applying softmax is unnecessary during inference because it preserves the ordering of the logits.
@@ -529,10 +526,7 @@ To reduce the influence of opening positions and starting colors, each opening i
 The score accounts for wins and draws.
 
 $$
-\operatorname{Score}
-=
-\frac{W+0.5D}{W+D+L}
-\times 100
+\mathrm{Score}=\frac{W+0.5D}{W+D+L} \times 100
 $$
 
 Where $W$, $D$ and $L$ represent wins, draws and losses, respectively.
