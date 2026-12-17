@@ -6,9 +6,11 @@
 
 **LINMA2472 — Algorithms in Data Science | UCLouvain | 2026**
 
-An end-to-end implementation of vectorized reverse-mode automatic differentiation (AD) and a transformer-based Reversi agent in Julia.
+A **1,872-parameter Transformer** learns to play Reversi by predicting the next move in historical tournament games. It scores every legal move in one forward pass and plays the highest-scoring move without searching a game tree.
 
-The project explores how automatic differentiation can efficiently train a neural network using a custom differentiation engine. A lightweight spatial transformer learns to predict moves from historical Reversi games and competes against several classical game-playing algorithms.
+The project extends the UCLouvain [HomeworkAD framework](#academic-context-and-acknowledgements) with vectorized reverse-mode differentiation rules for training the model in Julia.
+
+[Play against the agent](#quick-start) · [See match results](#6-competitive-evaluation) · [Reproduce training](#8-reproducing-the-experiments)
 
 ## Key results
 
@@ -16,9 +18,9 @@ The project explores how automatic differentiation can efficiently train a neura
 | --- | ---: |
 | Trainable parameters | **1,872** |
 | Training epochs | 20 |
-| Best validation accuracy | **37.40%** |
-| Best validation cross-entropy | **1.6554** |
-| Gradient-to-forward runtime ratio | **≈ 3×** |
+| Peak validation accuracy (epoch 18) | **37.40%** |
+| Minimum validation cross-entropy (epoch 19) | **1.6554** |
+| Gradient-to-forward runtime ratio (example run) | **≈ 3×** |
 | Win rate against Random | 86% |
 | Win rate against Greedy | 71% |
 | Win rate against Mobility | 78% |
@@ -37,6 +39,8 @@ The project explores how automatic differentiation can efficiently train a neura
 - [8. Reproducing the experiments](#8-reproducing-the-experiments)
 - [Repository structure](#repository-structure)
 - [References](#references)
+- [Academic context and acknowledgements](#academic-context-and-acknowledgements)
+- [License](#license)
 
 ## Project architecture
 
@@ -67,15 +71,13 @@ flowchart TD
 - Julia 1.11 or later
 - Git
 
-The repository includes processed datasets and pretrained transformer
-weights. No additional data downloads or model training are required
-to play against or evaluate the trained agent.
+The [pretrained checkpoint](checkpoints/board_transformer_full_best.jls) is included. You can play and evaluate the agent without downloading game records or retraining. Only [training](#8-reproducing-the-experiments) requires the WTHOR dataset.
 
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/Mateus-Auza/LINMA2472-HomeworkAD.git
-cd LINMA2472-HomeworkAD
+git clone https://github.com/Mateus-Auza/reversi-transformer-julia.git
+cd reversi-transformer-julia
 ```
 
 ### 2. Install dependencies
@@ -86,17 +88,17 @@ From the repository root, instantiate the Julia project environment.
 julia --project=. -e "using Pkg; Pkg.instantiate()"
 ```
 
-The first installation may take several minutes due to dependency
-installation and precompilation.
+The first installation may take several minutes due to dependency installation and precompilation.
 
 ### 3. Verify the installation
 
+Run this command to load the Julia package and construct a player from the pretrained checkpoint. The Julia package name is `HomeworkAD` even though the repository is called `reversi-transformer-julia`.
+
 ```bash
-julia --project=. -e "using HomeworkAD; import Reversi"
+julia --project=. -e "using HomeworkAD; import Reversi; HomeworkAD.Player()"
 ```
 
-If the command completes without errors, the project packages
-are available.
+If the command finishes without an error, Julia loaded the player successfully.
 
 ### 4. Play against the Transformer
 
@@ -129,9 +131,7 @@ From the repository root, run the following command in your terminal.
 julia --project=. scripts/evaluate_transformer.jl
 ```
 
-The evaluation benchmarks the pretrained Transformer against
-several classical Reversi agents, prints a performance summary
-and saves the results to `outputs/transformer_evaluation.csv`.
+The evaluation benchmarks the pretrained Transformer against several classical Reversi agents, prints a performance summary and saves the results to `outputs/transformer_evaluation.csv`.
 
 ---
 
@@ -139,11 +139,9 @@ and saves the results to `outputs/transformer_evaluation.csv`.
 
 ### Dataset
 
-The transformer is trained using historical Reversi games from the **2025 WTHOR database**.
+The training and validation examples come from the [2025 WTHOR database](https://www.ffothello.org/informatique/la-base-wthor/), maintained by the Fédération Française d’Othello. The preparation script downloads the game records and generates the examples locally.
 
-Each recorded game contains a sequence of moves. Replaying these games allows us to reconstruct intermediate board positions and generate supervised learning examples.
-
-The dataset is split at the game level before generating training examples. This prevents positions from the same game from appearing in both subsets.
+The script splits complete games before replaying their moves. All positions from a given game stay in the same subset. Different games can still share positions, especially during the opening.
 
 | Subset | Proportion |
 | --- | ---: |
@@ -183,13 +181,13 @@ flowchart LR
     F --> H[Validation Examples]
 ```
 
-**Implementation:** [prepare_reversi_data.jl](scripts/prepare_reversi_data.jl)
+**Implementation** [prepare_reversi_data.jl](scripts/prepare_reversi_data.jl)
 
 ---
 
 ## 2. Transformer architecture
 
-We implement a lightweight spatial transformer that processes the entire Reversi board simultaneously.
+We implement a lightweight spatial Transformer that processes the entire Reversi board simultaneously.
 
 Each square corresponds to a token. Bidirectional self-attention allows the model to capture relationships between distant squares.
 
@@ -256,10 +254,7 @@ flowchart TD
 The model computes scaled dot-product attention over all board positions.
 
 $$
-\mathrm{Attention}(Q,K,V) =
-\mathrm{softmax}\left(
-\frac{QK^\top}{\sqrt{d_k}}
-\right)V
+\mathrm{Attention}(Q,K,V) = \mathrm{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}\right)V
 $$
 
 The query, key and value matrices are obtained through learned linear projections of the embedded input $H$.
@@ -272,16 +267,17 @@ All squares can attend to one another because the entire board is observable.
 
 ### Feed-forward network
 
-The feed-forward network applies two linear transformations with a nonlinear activation.
+After the attention residual connection, the network transforms each row of $U$ independently. The first projection expands each square’s representation from 16 to 32 features. The second maps it back to 16 after an elementwise hyperbolic tangent.
 
 $$
-\mathrm{Attention}(Q,K,V) =
-\mathrm{softmax}\left(
-\frac{QK^\top}{\sqrt{d_k}}
-\right)V
+\mathrm{FFN}(U) = \tanh(UW_1)W_2
 $$
 
-Residual connections are applied around both the attention mechanism and the feed-forward network.
+Both sublayers use residual connections.
+
+$$
+U = H + \mathrm{Attention}(Q,K,V), \qquad H_{\mathrm{out}} = U + \mathrm{FFN}(U)
+$$
 
 ### Parameter count
 
@@ -295,7 +291,7 @@ Residual connections are applied around both the attention mechanism and the fee
 
 ### Loss function
 
-The transformer produces one logit per board square. Illegal moves are excluded from the probability distribution using masked cross-entropy.
+The Transformer produces one logit per board square. Illegal moves are excluded from the probability distribution using masked cross-entropy.
 
 $$
 \mathcal{L}(\theta) = -\log\left(\frac{\exp(z_y)}{\sum_{j\in\mathcal{A}(s)}\exp(z_j)}\right)
@@ -309,13 +305,13 @@ Where:
 
 This ensures that the model learns to distinguish between legal alternatives.
 
-**Implementation:** [board_transformer.jl](src/board_transformer.jl)
+**Implementation** [board_transformer.jl](src/board_transformer.jl)
 
 ---
 
 ## 3. Training
 
-The transformer is trained through supervised learning using our custom reverse-mode AD engine and the Adam optimizer.
+Training uses supervised learning. The project’s pullbacks compute gradients through the Transformer, and Adam updates the weights.
 
 ### Training configuration
 
@@ -335,7 +331,7 @@ At each epoch, the training examples are shuffled and processed in mini-batches.
 The gradient of the mini-batch loss is computed by averaging the individual gradients.
 
 $$
-g_B =\frac{1}{|B|} \sum_{i \in B} \nabla_\theta \mathcal{L}_i(\theta)
+g_B = \frac{1}{|B|} \sum_{i \in B} \nabla_\theta \mathcal{L}_i(\theta)
 $$
 
 The Adam optimizer uses these gradients to update the model parameters.
@@ -380,7 +376,7 @@ The highest prediction accuracy occurs at epoch 18. Cross-entropy additionally a
 
 ## 4. Vectorized reverse-mode automatic differentiation
 
-A central objective of this project is to implement an efficient reverse-mode automatic differentiation engine capable of differentiating the transformer.
+[ComputationGraphExplorer.jl](https://github.com/blegat/ComputationGraphExplorer.jl) constructs and traverses the computation graph. The project extends it with pullbacks for array operations used by the Transformer, including matrix multiplication and elementwise nonlinearities.
 
 ### Computational graph
 
@@ -457,11 +453,11 @@ This allows the engine to compute gradients without explicitly constructing the 
 
 When a parameter contributes to several computational paths, the corresponding gradient contributions are accumulated.
 
-**Implementation:** [reverse_vectorized.jl](src/reverse_vectorized.jl)
+**Implementation** [reverse_vectorized.jl](src/reverse_vectorized.jl)
 
 ### Performance benchmarks
 
-We benchmark the cost of gradient computation against a forward loss evaluation for different transformer dimensions.
+We benchmark the cost of gradient computation against a forward loss evaluation for different Transformer dimensions.
 
 | Embedding dimension | Feed-forward dimension |
 | ---: | ---: |
@@ -469,34 +465,22 @@ We benchmark the cost of gradient computation against a forward loss evaluation 
 | 16 | 32 |
 | 32 | 64 |
 
-Across the tested configurations, gradient computation costs approximately three times a forward evaluation.
+In one benchmark run, computing the gradient took approximately **3×** as long as evaluating the loss alone. This ratio measures elapsed time and can vary across runs.
 
-$$
-\frac{T_{\mathrm{gradient}}}
-{T_{\mathrm{forward}}}
-\approx 3
-$$
+The number of allocations changed little as the embedding dimension increased. The sequence of graph operations stayed similar, while larger intermediate matrices and adjoints required more memory. Matrix multiplication is a potential bottleneck at larger dimensions.
 
-The main observations are:
-
-- Gradient computation remains within a small constant factor of forward evaluation.
-- The number of allocations remains approximately constant across the tested dimensions.
-- Increasing model dimensions increases the computational cost of matrix operations.
-
-These observations are consistent with the **Cheap Gradient Theorem**, which establishes a constant-factor bound on the arithmetic complexity of reverse-mode differentiation under standard assumptions.
-
-Matrix multiplication remains a potential computational bottleneck as model dimensions increase.
+The **Cheap Gradient Theorem** gives a constant-factor bound on arithmetic work under standard assumptions. It does not predict a specific wall-clock ratio.
 
 > [!NOTE]
 > Execution times depend on hardware, memory allocation and runtime conditions.
 
-**Benchmark:** [benchmark_ad_scaling.jl](scripts/benchmark_ad_scaling.jl)
+**Benchmark** [benchmark_ad_scaling.jl](scripts/benchmark_ad_scaling.jl)
 
 ---
 
 ## 5. Transformer-based Reversi agent
 
-The trained transformer is integrated into the Reversi game environment through `HomeworkAD.Player()`.
+The trained Transformer is integrated into the Reversi game environment through `HomeworkAD.Player()`.
 
 The player loads the best validation checkpoint and selects moves using a single forward evaluation.
 
@@ -507,7 +491,7 @@ For each game position, the agent:
 1. Retrieves the current board and player.
 2. Computes the available legal moves.
 3. Passes if no legal move exists.
-4. Evaluates the transformer.
+4. Evaluates the Transformer.
 5. Selects the legal move with the highest predicted logit.
 
 The resulting policy is
@@ -536,7 +520,7 @@ flowchart TD
     style H fill:#059669,color:#fff
 ```
 
-**Implementation:** [reversi.jl](src/reversi.jl)
+**Implementation** [reversi.jl](src/reversi.jl)
 
 ---
 
@@ -544,7 +528,7 @@ flowchart TD
 
 ### Evaluation protocol
 
-The transformer is evaluated against seven baseline agents using randomized opening sequences.
+The Transformer is evaluated against seven baseline agents using randomized opening sequences.
 
 To reduce the influence of opening positions and starting colors, each opening is played twice with the players switching colors.
 
@@ -580,7 +564,7 @@ Where $W$, $D$ and $L$ represent wins, draws and losses, respectively.
 
 ### Discussion
 
-Despite having only 1,872 trainable parameters, the transformer performs competitively against several baseline strategies.
+Despite having only 1,872 trainable parameters, the Transformer performs competitively against several baseline strategies.
 
 It achieves particularly strong results against Random, Mobility and Greedy. Its lower performance against Corner and Heuristic suggests that some strategic patterns remain difficult for the model to capture.
 
@@ -588,7 +572,7 @@ The results against Minimax and MCTS should be interpreted cautiously because ea
 
 Prediction accuracy and competitive performance measure different capabilities. Several moves may be strategically sound in a given position, while supervised prediction accuracy rewards only the move recorded in the historical game.
 
-**Implementation:** [evaluate_transformer.jl](scripts/evaluate_transformer.jl)
+**Implementation** [evaluate_transformer.jl](scripts/evaluate_transformer.jl)
 
 ---
 
@@ -596,20 +580,20 @@ Prediction accuracy and competitive performance measure different capabilities. 
 
 ### Conclusions
 
-This project demonstrates an end-to-end machine learning pipeline built around a custom automatic differentiation engine.
+The project connects game reconstruction, differentiation, training and competitive play in Julia.
 
 The main achievements are:
 
-- **Efficient differentiation.** Gradient computation requires approximately three times the runtime of forward evaluation across the tested model sizes.
-- **Compact architecture.** A transformer containing only 1,872 parameters learns meaningful move preferences from historical games.
+- **Efficient differentiation.** In a representative run, gradient computation took about three times as long as a forward evaluation.
+- **Compact architecture.** A Transformer containing only 1,872 parameters learns meaningful move preferences from historical games.
 - **Competitive performance.** The trained agent achieves winning records against several classical baseline strategies.
-- **End-to-end integration.** The same differentiation engine supports transformer training and produces a playable Reversi agent.
+- **End-to-end integration.** The trained checkpoint can be loaded directly into a playable Reversi agent.
 
 ### Limitations and future work
 
 | Current limitation | Potential improvement |
 | --- | --- |
-| Single transformer layer | Deeper architectures |
+| Single Transformer layer | Deeper architectures |
 | Single attention head | Multi-head attention |
 | No layer normalization | Introduce layer normalization |
 | Limited model capacity | Larger embedding dimensions |
@@ -621,13 +605,17 @@ Future experiments could investigate how each architectural modification affects
 
 ## 8. Reproducing the experiments
 
+Run the commands below from the repository root after installing the dependencies. Use a separate clone if you want to keep the supplied checkpoint, training history and match results unchanged.
+
 ### Prepare the dataset
+
+The script downloads the 2025 WTHOR file into `data/wthor/` and writes `train_board.jls` and `val_board.jls` to `data/processed/`. It uses seed 42 for the game split. Updated source records can change the resulting examples.
 
 ```bash
 julia --project=. scripts/prepare_reversi_data.jl
 ```
 
-### Train the transformer
+### Train the Transformer
 
 ```bash
 julia --project=. scripts/train_transformer.jl
@@ -639,7 +627,7 @@ julia --project=. scripts/train_transformer.jl
 julia --project=. scripts/benchmark_ad_scaling.jl
 ```
 
-### Evaluate the transformer
+### Evaluate the Transformer
 
 ```bash
 julia --project=. scripts/evaluate_transformer.jl
@@ -651,34 +639,26 @@ julia --project=. scripts/evaluate_transformer.jl
 julia --project=. -e "using Pkg; Pkg.test()"
 ```
 
-The test suite covers first-order differentiation, attention, transformer gradients, game reconstruction, checkpoints and move selection. Second-order tests are disabled by default.
+The test suite covers first-order differentiation, attention, Transformer gradients, game reconstruction, checkpoints and move selection. Second-order tests are disabled by default.
 
 ---
 
 ## Repository structure
 
 ```text
-.
+reversi-transformer-julia/
 ├── src/
-│   ├── reverse_vectorized.jl          # Vectorized reverse-mode AD
-│   ├── board_transformer.jl           # Transformer architecture
-│   └── reversi.jl                     # Reversi agent
 ├── scripts/
-│   ├── prepare_reversi_data.jl        # Dataset preparation
-│   ├── train_transformer.jl           # Training procedure
-│   ├── benchmark_ad_scaling.jl        # AD performance benchmarks
-│   └── evaluate_transformer.jl        # Competitive evaluation
-├── data/
-│   ├── wthor/                         # Historical game records
-│   └── processed/                     # Training and validation data
-├── checkpoints/                       # Model weights and history
-├── figures/                           # Training and evaluation plots
-├── outputs/                           # Evaluation results
-├── test/                              # Unit tests
-├── Project.toml                       # Julia dependencies
-├── LICENSE
-├── gorup.toml
-└── README.md
+├── test/
+├── figures/
+├── checkpoints/
+│   ├── board_transformer_full_best.jls
+│   └── board_transformer_full_history.csv
+├── outputs/
+│   └── transformer_evaluation.csv
+├── Project.toml
+├── README.md
+└── LICENSE
 ```
 
 ## References
@@ -689,12 +669,19 @@ The test suite covers first-order differentiation, attention, transformer gradie
 4. Kingma, D. P., & Ba, J. (2014). [Adam: A Method for Stochastic Optimization](https://arxiv.org/abs/1412.6980).
 5. [LINMA2472 — Algorithms in Data Science](https://github.com/blegat/LINMA2472).
 
-## Academic context
+## Academic context and acknowledgements
 
-Developed as part of **LINMA2472 — Algorithms in Data Science** at UCLouvain during the 2026–2027 academic year.
+Mateus Auza Cruz contributed to this group project for **LINMA2472 — Algorithms in Data Science** at UCLouvain in the 2026–2027 academic year.
 
-**Author:** Mateus Auza Cruz  
+Adeline Colson, Benoît Legat and Sophie Lequeu provided the original `HomeworkAD` framework under the MIT License. Benoît Legat developed [ComputationGraphExplorer.jl](https://github.com/blegat/ComputationGraphExplorer.jl), which provides the computational graph infrastructure.
+
+### Project contributions
+
+- Implemented vectorized differentiation rules and checked gradients numerically.
+- Built a spatial Transformer to predict legal moves from board positions.
+- Prepared historical games for training and validation.
+- Benchmarked gradient computation and evaluated the agent against seven opponents.
 
 ## License
 
-This project is distributed under the [MIT License](LICENSE).
+See the [MIT License](LICENSE) for the software terms and original copyright notice. The [WTHOR game records](https://www.ffothello.org/informatique/la-base-wthor/) are provided separately by the Fédération Française d’Othello.

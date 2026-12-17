@@ -1,28 +1,33 @@
-Manifest.toml
-AGENTS.md
-# Local documentation and project review
-/project_review/
-/docs/
-
-
 # Datasets
 /data/
 
-
-# Generated checkpoints (optional)
+# Generated checkpoints
 /checkpoints/*.jls
 /checkpoints/*.csv
 
-# Local scripts
-/scripts/update_project_review.ps1
+# Keep best model and training history
+!/checkpoints/board_transformer_full_best.jls
+!/checkpoints/board_transformer_full_history.csv
 
-# Julia temporary files
+# Generated outputs
+/outputs/*
+!/outputs/transformer_evaluation.csv
+
+# Julia environments and temporary files
+.julia/
+.julia_test/
 *.jl.cov
 *.jl.mem
-.DS_Store
-
-# Julia CI cache
-.julia/
-
-# Julia temporary files
 *.ji
+
+# Academic and development files
+group.toml
+gorup.toml
+AGENTS.md
+/project_review/
+/docs/
+/scripts/update_project_review.ps1
+
+# Operating system files
+.DS_Store
+Thumbs.db
