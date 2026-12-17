@@ -243,7 +243,7 @@ end
 
 @testset "Complete board-state Reversi transformer" begin
     checkpoint_path = joinpath(
-        @__DIR__, "..", "checkpoints", "board_transformer_best.jls"
+        @__DIR__, "..", "checkpoints", "board_transformer_full_best.jls"
     )
 
     @test isfile(checkpoint_path)

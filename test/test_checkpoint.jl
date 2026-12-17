@@ -7,7 +7,7 @@ using Test
 
     checkpoint_path = joinpath(
         @__DIR__, "..", "checkpoints",
-        "board_transformer_best.jls"
+        "board_transformer_full_best.jls"
     )
 
     @test isfile(checkpoint_path)
